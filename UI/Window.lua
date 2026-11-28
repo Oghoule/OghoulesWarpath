@@ -18,8 +18,18 @@ local Flow = ns.Mod.Flow -- v1.50 : module
 local Near = ns.Mod.Near -- v1.50 : module
 local Est = ns.Mod.Est -- v1.50 : module
 local Route = ns.Mod.Route -- v1.50 : module
+local Group = ns.Mod.Group -- v1.55 : infobulle des pastilles du mode equipe
+
+-- lignes « Coequipiers » d'une infobulle : pastille, nom, etat de l'etape pour chacun
+local function AddTeamLines(tip, s)
+    local lines = s and Group.MarkLines and Group.MarkLines(s)
+    if not lines then return false end
+    tip:AddLine(Core.T("teamMarksHead"), 0.84, 0.72, 0.40)
+    for _, l in ipairs(lines) do tip:AddLine(l.gem .. "  " .. l.name .. "  |cffa89a7a" .. l.text .. "|r", 1, 1, 1, true) end
+    return true
+end
 -- v1.50 : noms propres a ce fichier (sortis de DECL, Core.lua)
-local MINI_PAD, MINI_W, NodeKeyFor, distElapsed, taxiGlow, wpElapsed, wpTicker
+local MINI_PAD, MINI_W, distElapsed, taxiGlow, wpElapsed, wpTicker
 
 ------------------------------------------------------------------
 -- Fenetre (sous la minimap par defaut)
@@ -246,11 +256,18 @@ function CreateUI()
     -- survol du titre : texte complet de l'etape (quand la fenetre montre les objectifs en direct)
     Core.f.qhit = CreateFrame("Frame", nil, Core.f); Core.f.qhit:SetAllPoints(Core.f.qtitle); Core.f.qhit:EnableMouse(true)
     Core.f.qhit:SetScript("OnEnter", function(self)
-        if type(Core.f.qtitleTip) ~= "string" and type(Core.f.rateTip) ~= "string" and type(Core.f.tipText) ~= "string" then return end
+        -- v1.55 : pastilles des coequipiers dans le titre -> leurs noms et l'etat de l'etape pour chacun
+        local ts = Core.f.qmarkStep
+        if not (ts and Core.f.qtitle:IsShown() and tostring(Core.f.qtitle:GetText() or ""):find("Media\\GemWhite:13", 1, true)) then ts = nil end
+        if not ts and type(Core.f.qtitleTip) ~= "string" and type(Core.f.rateTip) ~= "string" and type(Core.f.tipText) ~= "string" then return end
         Skin.Tip():SetOwner(self, "ANCHOR_LEFT")
         if type(Core.f.qtitleTip) == "string" then Skin.Tip():AddLine(Core.f.qtitleTip, 1, 1, 1, true) end
         if type(Core.f.tipText) == "string" then Skin.Tip():AddLine(" "); Skin.Tip():AddLine(Core.T("tipLbl"), 0.84, 0.72, 0.40); Skin.Tip():AddLine(Core.f.tipText, 1, 1, 1, true) end
         if type(Core.f.rateTip) == "string" then Skin.Tip():AddLine(Core.f.rateTip, 0.84, 0.72, 0.40) end
+        if ts then
+            if type(Core.f.qtitleTip) == "string" or type(Core.f.tipText) == "string" or type(Core.f.rateTip) == "string" then Skin.Tip():AddLine(" ") end
+            AddTeamLines(Skin.Tip(), ts)
+        end
         Skin.Tip():AddLine(Core.T("qtitleClick"), 0.66, 0.60, 0.48, true); Skin.Tip():Show()
     end)
     Core.f.qhit:SetScript("OnLeave", function() Skin.Tip():Hide() end)
@@ -505,6 +522,8 @@ function CreateUI()
                 local e = Est.Estimate({ st.id }, false)
                 Skin.Tip():AddLine(Core.T("estTip", Est.FormatNum(e.xp), Est.FormatNum(e.qxp), Est.FormatNum(e.mxp), math.max(1, math.floor(e.secs / 60 + 0.5)), Est.FormatNum(e.perHour)), 0.8, 0.73, 0.56, true)
             end
+            -- v1.55 : pastilles des coequipiers sur la ligne -> noms et etat
+            if st and Group.MarkLines and Group.MarkLines(st) then Skin.Tip():AddLine(" "); AddTeamLines(Skin.Tip(), st) end
             Skin.Tip():Show()
         end)
         b:SetScript("OnLeave", function() Skin.Tip():Hide() end)
@@ -858,12 +877,8 @@ ns.UI = ns.UI or {}
 ------------------------------------------------------------------
 taxiGlow = nil
 
-function NodeKeyFor(name)
-    if not name then return nil end
-    for _, n in ipairs(Route.FLIGHTS) do
-        if name:find(n.key, 1, true) then return n.key end
-    end
-end
+-- v1.55 : cle d'un point de vol d'apres son nom : Route.NodeKey (aussi utilisee pour noter la duree des vols)
+local function NodeKeyFor(name) return Route.NodeKey(name) end
 
 function OnTaxiOpened()
     if not NumTaxiNodes then return end

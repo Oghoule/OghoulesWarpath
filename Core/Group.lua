@@ -1,13 +1,13 @@
 -- Oghoule's Warpath : mode equipe, etape 1 (Group.lua, v1.53)
 -- Groupe avec d'autres joueurs qui ont Warpath : chacun envoie au groupe (et seulement au groupe) son niveau,
 -- son parcours, son guide, les quetes des guides deja rendues et les quetes de son journal. La fenetre du guide
--- montre une pastille par coequipier sur chaque etape (Skin.lua) : or = deja faite, vert = dans son journal,
--- sombre = a faire. Exception voulue au « tout reste local » (DECISIONS.md, mode equipe) ; case DB.teamShare.
+-- montre une pastille par coequipier sur chaque etape (Skin.lua) : vert = deja faite, or = dans son journal,
+-- gris = a faire. Exception voulue au « tout reste local » (DECISIONS.md, mode equipe) ; case DB.teamShare.
 -- Sans l'addon chez l'autre : seulement « dans son journal » (C_QuestLog.IsUnitOnQuest), si le jeu le permet.
 -- Pour tester seul : /warpath equipe test (faux coequipier construit depuis ton etat, passe par les vrais messages).
 --
 -- Messages (prefixe OWTEAM1, champs separes par |, nombres en base 36) :
---   I|version|niveau|parcours|guide|q   debut d'un envoi complet : remet a zero ce qu'on sait du joueur ;
+--   I|version|niveau|parcours|guide|q|xp|xpmax|race   debut d'un envoi complet : remet a zero ce qu'on sait du joueur ;
 --                                        q = 1 : « envoie-moi aussi le tien » (apres un /reload)
 --   D|a,b,c...    quetes rendues (1er nombre entier, les suivants = ecarts : messages courts et independants)
 --   L|id.c,...    quetes du journal (c = 1 : objectifs finis)
@@ -27,8 +27,12 @@ local Near = ns.Mod.Near
 -- noms propres a ce fichier
 local PREFIX, MAXLEN, KEEP = "OWTEAM1", 240, 5
 local DIG = "0123456789abcdefghijklmnopqrstuvwxyz"
-local GEM = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\Gem:10:10:0:0:64:64:0:64:0:64:%d:%d:%d|t"
-local COLORS = { done = { 214, 184, 102 }, log = { 156, 199, 168 }, todo = { 70, 62, 48 } }
+-- (v1.55 : 13 px au lieu de 10, « a faire » gris-beige au lieu de brun fonce : on les voyait a peine ;
+-- losange BLANC GemWhite : Gem.tga est rouge, la couleur demandee s'y multipliait et tout sortait rouge)
+local GEM = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\GemWhite:13:13:0:0:32:32:0:32:0:32:%d:%d:%d|t"
+-- (choix de l'auteur, v1.55) vert = deja faite (reglee), or = dans son journal (en cours), gris froid = a faire
+-- (seule couleur froide : l'ancien gris-beige ressemblait trop a l'or)
+local COLORS = { done = { 120, 205, 135 }, log = { 228, 186, 82 }, todo = { 122, 132, 150 } }
 local peers = {}        -- nom -> { lvl, route, guide, ver, done = {id=true}, log = {id=bool}, t, fake }
 local guideIds          -- liste triee des quetes presentes dans les guides (calculee une fois)
 local lastLog, lastLvl, lastGuide, lastXP = nil, nil, nil, nil
@@ -198,7 +202,7 @@ function SendFull(ask)
     -- (etape 3) + XP dans le niveau et XP du niveau : niveau prevu en fin de soiree
     local xp, mx = UnitXP and UnitXP("player") or 0, UnitXPMax and UnitXPMax("player") or 0
     lastXP = xp
-    local msgs = { table.concat({ "I", Core.VERSION or "?", B36(lastLvl), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), ask and "1" or "0", B36(xp), B36(mx) }, "|") }
+    local msgs = { table.concat({ "I", Core.VERSION or "?", B36(lastLvl), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), ask and "1" or "0", B36(xp), B36(mx), tostring(State.myRace or "") }, "|") }
     for _, m in ipairs(Encode("D", MyDone())) do msgs[#msgs + 1] = m end
     for _, m in ipairs(LogMsgs(lastLog)) do msgs[#msgs + 1] = m end
     Send(msgs)
@@ -245,6 +249,7 @@ function OnMessage(msg, sender, fake)
         p.ver, p.lvl, p.route, p.guide = ver, tonumber(lvl or "", 36) or 0, route, guide
         p.live = true   -- a Warpath aujourd'hui (la memoire DB.team seule ne suffit pas : il a pu retirer l'addon)
         p.xp, p.xpmax = tonumber(f[6] or "", 36), tonumber(f[7] or "", 36)
+        p.race = (f[8] and f[8] ~= "") and f[8] or nil   -- (v1.54 : race, pour Zephras Isle ; absente avant)
         p.done, p.log = {}, {}
         local now = GetTime and GetTime() or 0
         if ask == "1" and not fake and now - lastFull > 10 then After(1 + math.random() * 2, function() SendFull(false) end) end
@@ -438,6 +443,23 @@ function Marks(s)
     return table.concat(out, "")
 end
 
+-- infobulle des pastilles : une ligne par coequipier, dans l'ordre des pastilles (nil sans pastille)
+-- { gem = texture coloree, name, text = etat }
+local function MarkLines(s)
+    if Marks(s) == "" then return nil end
+    local ids = {}
+    for _, id in ipairs(Core.Ids(s)) do if type(id) == "number" then ids[#ids + 1] = id end end
+    local out = {}
+    for _, m in ipairs(Members()) do
+        local st = StatusFor(m, ids)
+        local c = COLORS[st]
+        local text = Core.T("teamSt_" .. st)
+        if not (m.peer and (m.peer.live or m.peer.fake)) then text = text .. " " .. Core.T("teamStNoAddon") end
+        out[#out + 1] = { gem = string.format(GEM, c[1], c[2], c[3]), name = m.name, text = text }
+    end
+    return out
+end
+
 -- noms des coequipiers dans l'ordre des pastilles (infobulles)
 local function Names()
     local t = {}
@@ -460,7 +482,7 @@ local function Test(off, two)
         -- le refuseur arrive en premier : son invitation est ouverte quand le 1er faux coequipier arrive
         local n2 = Core.T("teamTestName2")
         asked[n2] = nil
-        OnMessage(table.concat({ "I", Core.VERSION or "?", B36(math.max(1, (UnitLevel and UnitLevel("player") or 2) + 1)), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), "0" }, "|"), n2, true)
+        OnMessage(table.concat({ "I", Core.VERSION or "?", B36(math.max(1, (UnitLevel and UnitLevel("player") or 2) + 1)), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), "0", "", "", tostring(State.myRace or "") }, "|"), n2, true)
         peers[n2].refuser = true
     end
     local name = Core.T("teamTestName")
@@ -477,7 +499,7 @@ local function Test(off, two)
         end
     end
     local lvl = math.max(1, (UnitLevel and UnitLevel("player") or 2) - 1)
-    local msgs = { table.concat({ "I", Core.VERSION or "?", B36(lvl), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), "0" }, "|") }
+    local msgs = { table.concat({ "I", Core.VERSION or "?", B36(lvl), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), "0", "", "", tostring(State.myRace or "") }, "|") }
     for _, m in ipairs(Encode("D", done)) do msgs[#msgs + 1] = m end
     for _, m in ipairs(LogMsgs(log)) do msgs[#msgs + 1] = m end
     for _, m in ipairs(msgs) do OnMessage(m, name, true) end
@@ -509,7 +531,8 @@ function Report(arg)
             Core.say(Core.T("teamNoAddon", m.name))
         end
     end
-    Core.say(Core.T("teamLegend", string.format(GEM, 214, 184, 102), string.format(GEM, 156, 199, 168), string.format(GEM, 70, 62, 48)))
+    local function g(k) local c = COLORS[k]; return string.format(GEM, c[1], c[2], c[3]) end
+    Core.say(Core.T("teamLegend", g("done"), g("log"), g("todo")))
 end
 
 ------------------------------------------------------------------
@@ -577,29 +600,42 @@ end
 
 -- l'equipe : toi + les coequipiers de la soiree (pendant l'invitation : ceux qui ont dit oui, sinon tous)
 local function Crew()
-    local crew = { { name = MyName(), lvl = UnitLevel and UnitLevel("player") or 1 } }
+    local crew = { { name = MyName(), lvl = UnitLevel and UnitLevel("player") or 1, race = State.myRace } }
     local names = {}
     if sess and sess.state == "active" then names = Mates()
     elseif sess then names = SortedKeys(sess.yes); if #names == 0 then names = Cands() end end
     for _, n in ipairs(names) do
         local p = peers[n]
-        if p and not (sess and sess.no[n]) then crew[#crew + 1] = { name = n, peer = p, lvl = p.lvl or 1 } end
+        if p and not (sess and sess.no[n]) then crew[#crew + 1] = { name = n, peer = p, lvl = p.lvl or 1, race = p.race } end
     end
     return crew
 end
 
+-- Skyborne (race ajoutee par Forever : absente des chaines classiques) ; race inconnue (Warpath 1.53) = non
+local function IsSky(race)
+    return type(race) == "string" and race ~= "" and (race == "Skyborne" or not (Core.CHAIN and Core.CHAIN[race]))
+end
+
 -- activites classees : quetes utiles a chacun, en commun, et score (XP de tous + XP du moins servi)
-local function Activities()
-    local crew, out = Crew(), {}
+-- crewArg / skip (planificateur) : equipe aux niveaux prevus, quetes deja comptees dans une activite precedente
+local function Activities(crewArg, skip)
+    local crew, out = crewArg or Crew(), {}
     local keys = {}
     for _, k in ipairs(Core.D and Core.D.MAIN_ORDER or {}) do if Core.Guides[k] then keys[#keys + 1] = k end end
     for k in pairs(Core.IS_DUNGEON or {}) do if Core.Guides[k] then keys[#keys + 1] = k end end
+    -- le plus bas de l'equipe et le nombre de Skyborne
+    local lowLvl, sky = 99, 0
+    for _, m in ipairs(crew) do lowLvl = math.min(lowLvl, math.floor(m.lvl or 1)); if IsSky(m.race) then sky = sky + 1 end end
     for _, key in ipairs(keys) do
+        -- Zephras Isle (zone de depart des Skyborne) : seulement s'il y a au moins 2 Skyborne (choix de l'auteur) ;
+        -- une zone qui commence plus d'un niveau au-dessus du plus bas de l'equipe : pas encore
+        local ok = not (key == "zephras" and sky < 2)
+        if ok and not Core.IS_DUNGEON[key] and (Core.MINLVL[key] or 1) > lowLvl + 1 then ok = false end
         local counts, xps, common, need, ids = {}, {}, 0, {}, {}
-        for _, id in ipairs(GuideQuests(key)) do
+        for _, id in ipairs(ok and GuideQuests(key) or {}) do
             local all, any = true, false
             for c, m in ipairs(crew) do
-                if Need(m.peer, id, m.lvl) then
+                if not (skip and skip[id]) and Need(m.peer, id, math.floor(m.lvl or 1)) then
                     counts[c] = (counts[c] or 0) + 1
                     xps[c] = (xps[c] or 0) + ((Est.EST[id] and Est.EST[id].x) or 0)
                     need[c] = need[c] or {}; need[c][#need[c] + 1] = id
@@ -812,39 +848,109 @@ local function Cost(a, crew)
     return math.max(5, mins), xp
 end
 
--- plan glouton : l'activite qui rapporte le plus par minute a l'equipe, jusqu'a la duree choisie (3 au plus)
-local function Plan(minutes)
-    local acts, crew = Activities()
-    local cands = {}
-    for k = 1, math.min(#acts, 10) do
-        local a = acts[k]
-        a.mins, a.gain = Cost(a, crew)
-        local sum, low = 0, math.huge
-        for c = 1, #crew do sum = sum + (a.gain[c] or 0); low = math.min(low, a.gain[c] or 0) end
-        a.rate = (sum + low * #crew) / a.mins
-        cands[#cands + 1] = a
+-- continent d'un guide de zone (carte la plus frequente de ses etapes) ; nil si inconnu
+local contOf = {}
+local function GuideCont(key)
+    if contOf[key] ~= nil then return contOf[key] or nil end
+    local g, count, best = Core.Guides[key], {}, nil
+    for _, s in ipairs(g and g.steps or {}) do
+        if type(s.m) == "number" then
+            count[s.m] = (count[s.m] or 0) + 1
+            if not best or count[s.m] > count[best] then best = s.m end
+        end
     end
-    local plan, left, total, used = {}, minutes, {}, {}
+    local ok, c = pcall(Route.Continent, best)
+    contOf[key] = (ok and c) or false
+    return contOf[key] or nil
+end
+
+-- trajet (minutes) pour aller d'une zone a une autre : rien sur place, 10 min sur le meme continent,
+-- 20 min d'un continent a l'autre (bateau, zeppelin) ; un donjon a deja son trajet dans son temps
+local function Travel(from, to, dungeon)
+    if dungeon or not from or from == to then return 0 end
+    local a, b = GuideCont(from), GuideCont(to)
+    if a and b and a ~= b then return 20 end
+    return 10
+end
+
+-- la zone fait-elle partie du parcours de la race d'au moins un membre de l'equipe ? (race inconnue : parcours Skyborne)
+local function InSomeChain(key, crew)
+    for _, m in ipairs(crew) do
+        local c = Core.CHAIN and (Core.CHAIN[m.race or ""] or (IsSky(m.race) and Core.CHAIN.Skyborne))
+        for _, k in ipairs(c or {}) do if k == key then return true end end
+        if not m.race then return true end   -- (coequipier en 1.53 : race inconnue, on ne penalise rien)
+    end
+    return false
+end
+
+-- plan pas a pas : a chaque etape, l'activite qui rapporte le plus par minute a l'equipe (trajet compris),
+-- calculee avec les niveaux prevus a ce moment de la soiree et depuis la zone ou l'equipe sera (3 au plus)
+-- floor0 : niveau de depart minimal des zones (jamais redescendre vers une zone qui commence plus bas)
+local function PlanFrom(minutes, floor0)
+    local _, crew0 = Activities()
+    -- depart : XP de chacun (niveaux prevus) et zone actuelle
+    local start = {}
+    for c, m in ipairs(crew0) do
+        if c == 1 then start[c] = { xp = UnitXP and UnitXP("player") or 0, mx = UnitXPMax and UnitXPMax("player") or 0 }
+        else start[c] = { xp = m.peer and m.peer.xp, mx = m.peer and m.peer.xpmax } end
+    end
+    local loc = State.DB and State.DB.guide
+    if loc and Core.IS_DUNGEON[loc] then loc = State.DB.main end
+    local plan, left, total, used, skip = {}, minutes, {}, {}, {}
+    local floor = floor0 or 0
+    local function Levels()
+        local crew = {}
+        for c, m in ipairs(crew0) do
+            crew[c] = { name = m.name, peer = m.peer, race = m.race, lvl = LevelAfter(m.lvl, start[c].xp, start[c].mx, total[c] or 0) }
+        end
+        return crew
+    end
     while left > 10 and #plan < 3 do
+        local crew = Levels()
+        local crewInt = {}
+        for c, m in ipairs(crew) do crewInt[c] = { name = m.name, peer = m.peer, race = m.race, lvl = math.floor(m.lvl) } end
+        local acts = Activities(crew, skip)
         local best
-        -- un donjon ne se fait pas a moitie : seulement s'il tient dans le temps qui reste (une zone peut etre raccourcie)
-        for _, a in ipairs(cands) do
-            if not used[a.key] and (not a.dungeon or a.mins <= left * 1.1) and (not best or a.rate > best.rate) then best = a end
+        for k = 1, math.min(#acts, 12) do
+            local a = acts[k]
+            if not used[a.key] then
+                a.mins, a.gain = Cost(a, crewInt)
+                a.trip = Travel(loc, a.key, a.dungeon)
+                local sum, low = 0, math.huge
+                for c = 1, #crew do sum = sum + (a.gain[c] or 0); low = math.min(low, a.gain[c] or 0) end
+                a.rate = (sum + low * #crew) / (a.mins + a.trip)
+                -- zone de depart d'une race absente de l'equipe (ex. Silverpine pour un Troll) : possible, mais
+                -- seulement si elle rapporte nettement plus que le parcours normal (-20 %)
+                if not a.dungeon and not InSomeChain(a.key, crew) then a.rate = a.rate * 0.8 end
+                -- un donjon ne se fait pas a moitie : seulement s'il tient dans le temps qui reste (une zone peut etre raccourcie)
+                local fits = (not a.dungeon) or (a.mins + a.trip <= left * 1.1)
+                -- jamais une zone qui commence plus bas que la precedente (on monte de niveau pendant la soiree)
+                if not a.dungeon and (Core.MINLVL[a.key] or 1) < floor then fits = false end
+                if fits and a.trip < left - 10 and (not best or a.rate > best.rate) then best = a end
+            end
         end
         if not best then break end
         used[best.key] = true
-        local f = math.min(1, left / best.mins)
-        plan[#plan + 1] = { key = best.key, mins = best.mins * f, partial = f < 1 }
+        local f = math.min(1, (left - best.trip) / best.mins)
+        plan[#plan + 1] = { key = best.key, mins = best.trip + best.mins * f, partial = f < 1 }
         for c = 1, #crew do total[c] = (total[c] or 0) + (best.gain[c] or 0) * f end
-        left = left - best.mins * f
+        for _, id in ipairs(best.ids) do skip[id] = true end
+        left = left - best.trip - best.mins * f
+        if not best.dungeon then loc = best.key; floor = math.max(floor, Core.MINLVL[best.key] or 1) end
     end
     local ends = {}
-    for c, m in ipairs(crew) do
-        local xp, mx
-        if c == 1 then xp, mx = UnitXP and UnitXP("player") or 0, UnitXPMax and UnitXPMax("player") or 0
-        else xp, mx = m.peer and m.peer.xp, m.peer and m.peer.xpmax end
-        ends[c] = LevelAfter(m.lvl, xp, mx, total[c] or 0)
-    end
+    for c, m in ipairs(Levels()) do ends[c] = m.lvl end
+    return plan, ends, crew0
+end
+
+-- plan de la soiree : on ne redescend pas non plus sous la zone ou l'equipe est deja (guide actuel) ;
+-- si cette regle ne laisse rien (guide actuel trop haut pour l'equipe), plan sans elle
+local function Plan(minutes)
+    local here = State.DB and State.DB.guide
+    if here and Core.IS_DUNGEON[here] then here = State.DB.main end
+    local f0 = (here and not Core.IS_DUNGEON[here] and Core.MINLVL[here]) or 0
+    local plan, ends, crew = PlanFrom(minutes, f0)
+    if #plan == 0 and f0 > 0 then plan, ends, crew = PlanFrom(minutes, 0) end
     return plan, ends, crew
 end
 
@@ -1137,6 +1243,8 @@ function EndTeam(reason, who)
     pcall(Team.HideInvite); pcall(Team.HideChoice)
     RestoreBack()
     Core.say(Core.T(reason or "teamEnd", who) .. " " .. Core.T("teamSummary", teamDone))
+    -- (test) quitter la soiree ne retire pas les faux coequipiers : leurs pastilles restent, comme un vrai groupe
+    for _, p in pairs(peers) do if p.fake then Core.say(Core.T("teamTestStill")); break end end
     ScheduleRefresh()
 end
 
@@ -1262,7 +1370,7 @@ do
     local M = ns.Mod.Group
     M.PREFIX = PREFIX
     M.Init, M.OnMessage, M.OnRoster, M.OnLocalChange, M.OnTurnIn = Init, OnMessage, OnRoster, OnLocalChange, OnTurnIn
-    M.Marks, M.Names, M.Report, M.Members = Marks, Names, Report, Members
+    M.Marks, M.Names, M.Report, M.Members, M.MarkLines = Marks, Names, Report, Members, MarkLines
     M.Encode, M.Decode, M.B36 = Encode, Decode, B36   -- (tests)
     -- etape 2 : soiree en equipe
     M.Click, M.Quit, M.BannerInfo, M.StepHints, M.HelpBlock, M.TeamOn = Click, Quit, BannerInfo, StepHints, HelpBlock, TeamOn

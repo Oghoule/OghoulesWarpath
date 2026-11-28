@@ -2,7 +2,6 @@
 local ADDON, ns = ...
 local N = {}
 ns.NpcNames = N
-N[32631]="Alfred Copperworth"
 N[16015]="Vi'el"
 N[15179]="Mishta"
 N[14846]="Lhara"
@@ -57,7 +56,6 @@ N[256675]="Innkeeper Toka"
 N[255940]="Donaal Downbreeze"
 N[255894]="Innkeeper Zizplink"
 N[252691]="Adarien"
-N[215643]="Tokal"
 N[16256]="Jessica Chambers"
 N[12196]="Innkeeper Kaylisk"
 N[11118]="Innkeeper Vizzie"
@@ -1761,10 +1759,6 @@ N[211022]="Owen Thadd"
 N[211033]="Garion Wendell"
 N[216289]="Orokai"
 N[216474]="Ravaging Tempest"
-N[218969]="STX-96/FR"
-N[218971]="STX-97/IC"
-N[218973]="STX-98/PO"
-N[218975]="STX-99/XD"
 N[220076]="Witch Doctor Zum'rah"
 N[221759]="Gasher"
 N[221833]="Hukku"
@@ -1962,6 +1956,7 @@ N[255772]="Redridge Trapper"
 N[255774]="Redridge Scout"
 N[255829]="Clugfist"
 N[255853]="Urs'endris"
+N[255892]="Bonegnaw"
 N[255897]="Friz Frazzlespark"
 N[255898]="Murloc Oracle"
 N[255899]="Murloc Tideskimmer"
@@ -2011,7 +2006,9 @@ N[257020]="Nasalanna Windsinger"
 N[257021]="Halassa Fernbreeze"
 N[257022]="Messana Crestwind"
 N[257024]="Mendalass Tattermend"
+N[257056]="Buzzbeak"
 N[257058]="Gobam"
+N[257059]="Chub'chob"
 N[257062]="Jezap Jinglesprocket"
 N[257065]="Missionary Jasaan"
 N[257450]="Rog'mar Scout"
@@ -2033,7 +2030,10 @@ N[258098]="Eldrun Stormbreaker"
 N[258130]="Jorel Windsinger"
 N[258331]="Young Paletusk"
 N[258443]="Ur'endra"
+N[258491]="Kronk"
 N[258570]="Da'grosh"
+N[258595]="Snufflesnout"
+N[258626]="Mog'thar"
 N[259012]="Ealaane Nimbuswalker"
 N[259013]="Resaan Nimbuswalker"
 N[259023]="Veyric Thunderhame"
@@ -2042,6 +2042,7 @@ N[259055]="Wildplains Huntress"
 N[259118]="Muln Earthfury"
 N[259119]="Alaana Stormwalker"
 N[259158]="Fuzzle"
+N[259352]="Watcher Cornelius"
 N[259377]="Injured Deathguard"
 N[259385]="Tel'daeor the Stormspeaker"
 N[259398]="Galemender Delanea"
@@ -2079,10 +2080,12 @@ N[260969]="Twilight Instigator"
 N[260973]="Klunk"
 N[260975]="Vile Moonwell Ooze"
 N[260993]="Crag'rog"
+N[260995]="Ogre Miner"
 N[261208]="Twilight Brute"
 N[261497]="Twilight Firecaller"
 N[261711]="Empowered Brute"
 N[261914]="Tainted Hyjal Owl"
+N[262006]="Twilight Ritual Circle"
 N[262169]="Twilight Ritualist"
 N[262397]="Brinescale Skirmisher"
 N[262539]="Forlorn Ghost"
@@ -2210,7 +2213,6 @@ ns.Inns = {
     { id = 14731, m = 1425, x = 78.1, y = 81.4, bind = "Revantusk Village" },
     { id = 15174, m = 1451, x = 51.9, y = 39.2, bind = "Cenarion Hold" },
     { id = 16256, m = 1423, x = 71.8, y = 48.5, bind = "Light's Hope Chapel" },
-    { id = 215643, m = 1434, x = 27.0, y = 77.3 },
     { id = 252691, m = -16651, x = 42.4, y = 69.7 },
     { id = 254089, m = -16593, x = 43.0, y = 43.2 },
     { id = 255894, m = -16591, x = 78.8, y = 54.0 },
@@ -2282,7 +2284,6 @@ ns.Vendors = {
     [14846] = { 1429, 41.2, 69.9 },
     [15179] = { 1451, 49.9, 36.3 },
     [16015] = { 1452, 58.9, 78.4 },
-    [32631] = { 1416, 15.3, 56.5 },
 }
 ns.FlightNodeNpc = {
     ["Sepulcher"] = 2226,

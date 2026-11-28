@@ -24,6 +24,18 @@ do
     local ROAR = 74                            -- animation « EmoteRoar » (/roar), pour le niveau 60 (verifie en jeu)
     local HOLD60 = 10                          -- niveau 60 : plus long (cri, flex, cri)
     local ZOOM, CAMDIST = 0.12, 1.25           -- cadrage du perso (zoom 0 = en pied, 1 = gros plan ; recul de la camera)
+    -- recul de la camera par race (le modele 3D n'a pas la meme taille) ; reglage par defaut : CAMDIST (Tauren, verifie)
+    -- A regler en jeu avec /warpath apercu niveau cam 1.5
+    local RACE_CAM = { Troll = 1.4 }           -- verifie en jeu (trolle)
+    local camTry                               -- recul essaye par la commande d'apercu (remplace celui de la race)
+    local function CamDist()
+        if camTry then return camTry end
+        -- nom affiche + nom interne, en minuscules : « troll » est trouve meme si Forever nomme la race autrement
+        local name, file = UnitRace and UnitRace("player")
+        local key = (tostring(file or "") .. " " .. tostring(name or "")):lower()
+        for race, d in pairs(RACE_CAM) do if key:find(race:lower(), 1, true) then return d end end
+        return CAMDIST
+    end
     local STATS_EXTRA = 2.5                    -- le bloc de gauche reste ce temps de plus, une fois le perso parti
     local SPLASH_H = 96                        -- hauteur de l'eclaboussure (image 512x128)
     local MAXLVL = 60
@@ -230,6 +242,12 @@ do
         if f.shade.SetVertexColor then f.shade:SetVertexColor(1, 1, 1, 0.8) end
         -- ton personnage en grand, sans fond (comme pose dans le decor), qui fait jouer ses muscles
         f.model = CreateFrame("PlayerModel", nil, f)
+        -- modele charge (apres un /reload, il arrive apres nos reglages et les annule) : on remet le cadrage
+        pcall(f.model.SetScript, f.model, "OnModelLoaded", function(m)
+            if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, ZOOM) end
+            if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, CamDist()) end
+            if m.SetFacing then pcall(m.SetFacing, m, -0.35) end
+        end)
         -- a la fin d'une animation : la suivante de la liste (niveau 60 : cri, flex, cri), sinon la pose normale
         pcall(f.model.SetScript, f.model, "OnAnimFinished", function(m)
             local nxt = f.anims and table.remove(f.anims, 1)
@@ -336,7 +354,7 @@ do
         local m = cine.model
         if m.SetUnit then pcall(m.SetUnit, m, "player") end
         if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, ZOOM) end
-        if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, CAMDIST) end
+        if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, CamDist()) end
         if m.SetFacing then pcall(m.SetFacing, m, -0.35) end      -- un peu tourne vers les stats
         if m.SetAnimation then pcall(m.SetAnimation, m, 0) end
     end
@@ -349,9 +367,14 @@ do
     end
 
     -- /warpath apercu niveau [n] [fin] : rejoue la cinematique avec le dernier bilan
-    -- (n = numero d'animation a essayer ; fin = la version du niveau 60)
-    function LvPreview(anim, final)
+    -- (n = numero d'animation a essayer ; fin = la version du niveau 60 ; cam = recul de la camera a essayer)
+    function LvPreview(anim, final, cam)
         if not State.DB then return false end
+        camTry = cam
+        if cam then
+            local _, race = UnitRace and UnitRace("player")
+            Core.say(T("lvCamShown", cam, tostring(race or "?")))
+        end
         local c = LvGet(lvl() - 1)
         local level, total = lvl(), c and c.xp
         if not c then

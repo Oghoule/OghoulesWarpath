@@ -37,6 +37,9 @@ local function Panel(w, h)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetSize(w, h)
     f:SetFrameStrata("DIALOG")
+    -- passe entiere devant a l'ouverture et au clic (sinon, avec les options ouvertes, fond et textes se melangent)
+    if f.SetToplevel then f:SetToplevel(true) end
+    f:SetScript("OnShow", function(self) if self.Raise then self:Raise() end end)
     f:SetClampedToScreen(true)
     local bg = Skin.Tex(f, Skin.COL.bg, 0.96, "BACKGROUND"); bg:SetAllPoints()
     Skin.Border(f, Skin.COL.edge)
@@ -183,11 +186,20 @@ local function HideChoice() if cho then cho:Hide() end end
 
 -- bandeau au-dessus de la fenetre du guide, ou de la fenetre compacte quand c'est elle qui est affichee
 -- (cree quand la fenetre existe ; mis a jour chaque seconde)
+local hooked = {}
 local function UpdateBanner()
     if not Core.f then return end
+    local mini = rawget(Core.f, "mini")
+    -- passage grande fenetre <-> compacte : le bandeau suit tout de suite (sans attendre la mise a jour de chaque seconde)
+    for _, fr in ipairs({ Core.f, mini }) do
+        if fr and not hooked[fr] and fr.HookScript then
+            hooked[fr] = true
+            fr:HookScript("OnShow", function() pcall(UpdateBanner) end)
+            fr:HookScript("OnHide", function() pcall(UpdateBanner) end)
+        end
+    end
     local info = Group.BannerInfo and Group.BannerInfo()
     if not info then if ban then ban:Hide() end; return end
-    local mini = rawget(Core.f, "mini")
     local host = (mini and mini.IsShown and mini:IsShown()) and mini or Core.f
     if not ban then
         ban = CreateFrame("Frame", nil, host)

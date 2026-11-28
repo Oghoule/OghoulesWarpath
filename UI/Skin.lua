@@ -767,6 +767,7 @@ function Skin.RefreshInner(forceWP)
             local main, rest = qn:match("^(.-) %+ (.+)$")
             -- v1.53 : une pastille par coequipier (mode equipe) apres le titre
             local tm = Group.Marks and Group.Marks(s) or ""
+            Core.f.qmarkStep = (tm ~= "") and s or nil   -- (infobulle du titre : noms et etat des coequipiers)
             Core.f.qtitle:SetText((main or qn) .. (tm ~= "" and ("  " .. tm) or "")); Core.f.qtitle:Show()
             if Core.f.qsub then
                 Core.f.qsub:SetText(rest and (rest:gsub(" %+ ", " · ")) or ""); Core.f.qsub:SetShown(rest ~= nil)

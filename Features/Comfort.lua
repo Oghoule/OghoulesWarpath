@@ -10,6 +10,7 @@ local Skin = ns.Mod.Skin -- v1.50 : module
 local Flow = ns.Mod.Flow -- v1.50 : module
 local Est = ns.Mod.Est -- v1.50 : module
 local Style = ns.Mod.Style -- v1.50 : module
+local Route = ns.Mod.Route -- v1.55 : duree des vols (FlyTime, LearnFlyTime, NodeKey)
 
 ------------------------------------------------------------------
 -- Confort : quetes automatiques, duree des vols, suivi du leveling, rappel d'entraineur,
@@ -94,30 +95,28 @@ local function LevelInfo()
     return Core.T("infoLevel", Est.FormatNum(rate), FmtTime(left / rate * 3600))
 end
 
--- vols : on apprend la duree de chaque trajet la premiere fois
-local flight = nil      -- { from, to, t0 }
+-- vols : duree de chaque trajet. v1.55 : connue d'avance (D.FLY_TIME, durees de WoW Classic) ; ta mesure la remplace,
+-- notee sous les cles de D.FLIGHTS (Route.LearnFlyTime, seulement si tu atterris au maitre de vol prevu).
+local flight = nil      -- { from, to, t0, fk, tk } (fk / tk : cles D.FLIGHTS du depart et de l'arrivee)
 local taxiFrom
 if hooksecurefunc then
     hooksecurefunc("TakeTaxiNode", function(i)
         local to = TaxiNodeName and TaxiNodeName(i)
-        flight = { from = taxiFrom, to = to, t0 = GetTime and GetTime() or 0 }
+        flight = { from = taxiFrom, to = to, t0 = GetTime and GetTime() or 0,
+                   fk = Route.NodeKey(taxiFrom), tk = Route.NodeKey(to) }
     end)
 end
-local function FlightKey() return flight and ((flight.from or "?") .. ">" .. (flight.to or "?")) end
 local function OnLanded()
     if flight and GetTime then
-        local secs = GetTime() - flight.t0
-        if secs > 10 and secs < 1800 then
-            WarpathDropDB._fly = WarpathDropDB._fly or {}
-            WarpathDropDB._fly[FlightKey()] = math.floor(secs)
-        end
+        ns.Trace("LearnFlyTime")
+        pcall(Route.LearnFlyTime, flight.fk, flight.tk, GetTime() - flight.t0)
     end
     flight = nil
 end
 local function FlightInfo()
     if not flight or not GetTime then return nil end
     if UnitOnTaxi and not UnitOnTaxi("player") and GetTime() - flight.t0 > 5 then OnLanded(); return nil end
-    local known = WarpathDropDB._fly and WarpathDropDB._fly[FlightKey()]
+    local known = Route.FlyTime(flight.fk, flight.tk)
     local el = GetTime() - flight.t0
     if known then return Core.T("infoFlight", flight.to or "?", FmtTime(known - el)) end
     return Core.T("infoFlightUnk", flight.to or "?", FmtTime(el))

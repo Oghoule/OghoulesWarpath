@@ -12,6 +12,7 @@ local ZoneOf, band, optCache
 -- v1.50 : noms propres a ce fichier (sortis de DECL, Core.lua)
 local BlizzArrowShown, CONT_FALLBACK, CanFly, EK, FLY_FACTOR, FLY_OVERHEAD, GateNodes, KALIMDOR, RIDE, UNKNOWN
 local WIND, gateKey, gateNodes, lastSample, walkCache
+local FLY_TIME, FLY_TALK, FLY_RUN, FlyTime, NodeKey
 
 ------------------------------------------------------------------
 -- Waypoints (natif si possible, TomTom si installe)
@@ -217,6 +218,60 @@ end
 
 FLIGHTS = Core.D.FLIGHTS
 FLY_FACTOR, FLY_OVERHEAD = 0.3, 150   -- un vol ~3x plus rapide qu'a pied, + temps de decollage/atterrissage
+-- v1.55 : vraie duree du vol quand on la connait (ta mesure, sinon D.FLY_TIME), convertie en metres a pied
+-- (FLY_RUN = Est.RUN, 7 m/s) + ~5 s pour parler au maitre de vol ; sinon la formule en ligne droite ci-dessus.
+FLY_TIME = Core.D.FLY_TIME or {}
+FLY_TALK, FLY_RUN = 35, 7
+
+-- v1.55 : cle d'un point de vol (D.FLIGHTS) d'apres son nom dans le jeu (« Crossroads, The Barrens ») ; nil si inconnu
+-- (avant dans Window.lua, sous le nom NodeKeyFor).
+function NodeKey(name)
+    if not name then return nil end
+    for _, n in ipairs(FLIGHTS) do
+        if name:find(n.key, 1, true) then return n.key end
+    end
+end
+
+-- v1.55 : duree d'un vol en secondes : ta mesure (WarpathDropDB._flyT[depart][arrivee]), sinon la table de base ;
+-- nil si inconnue. Tables imbriquees : pas de chaine a construire (appele 18 x 18 fois par BestFlight).
+function FlyTime(aKey, bKey)
+    if not (aKey and bKey) then return nil end
+    local mine = WarpathDropDB and WarpathDropDB._flyT and WarpathDropDB._flyT[aKey]
+    if mine and mine[bKey] then return mine[bKey] end
+    local row = FLY_TIME[aKey]
+    return row and row[bKey] or nil
+end
+
+-- v1.55 : note la duree d'un vol que tu viens de faire, seulement si tu as atterri au maitre de vol prevu
+-- (a moins de 150 m : un vol coupe en route ou une destination mal reconnue n'est pas note).
+function Route.LearnFlyTime(aKey, bKey, secs)
+    if not (aKey and bKey) or aKey == bKey or not secs or secs <= 10 or secs >= 1800 then return false end
+    local here, w = Route.PlayerWP(), nil
+    for _, n in ipairs(FLIGHTS) do if n.key == bKey then w = Route.WP(n.m, n.x, n.y) end end
+    if not (here and w) or here[3] ~= w[3] or Dist(here[1], here[2], w[1], w[2]) > 150 then return false end
+    WarpathDropDB._flyT = WarpathDropDB._flyT or {}
+    WarpathDropDB._flyT[aKey] = WarpathDropDB._flyT[aKey] or {}
+    WarpathDropDB._flyT[aKey][bKey] = math.floor(secs)
+    return true
+end
+
+-- v1.55 : les durees notees avant (WarpathDropDB._fly, par nom affiche « A, zone>B, zone ») passent sous les cles
+-- de D.FLIGHTS (_flyT) ; une mesure deja notee sous la nouvelle forme n'est pas ecrasee. Les noms non reconnus restent.
+function Route.ConvertOldFly()
+    local old = WarpathDropDB and WarpathDropDB._fly
+    if type(old) ~= "table" then return end
+    for k, secs in pairs(old) do
+        local a, b = tostring(k):match("^(.-)>(.*)$")
+        local ka, kb = NodeKey(a), NodeKey(b)
+        if ka and kb and ka ~= kb and type(secs) == "number" then
+            WarpathDropDB._flyT = WarpathDropDB._flyT or {}
+            WarpathDropDB._flyT[ka] = WarpathDropDB._flyT[ka] or {}
+            if not WarpathDropDB._flyT[ka][kb] then WarpathDropDB._flyT[ka][kb] = math.floor(secs) end
+            old[k] = nil
+        end
+    end
+    if next(old) == nil then WarpathDropDB._fly = nil end
+end
 
 -- (meme cache par image ; une nouvelle table a chaque image, jamais modifiee ensuite : certains la gardent, ex. FlightRecheck)
 local pwT, pwV
@@ -408,8 +463,10 @@ function Route.BestFlight(a, b, known, prev)
             local toA = Route.Walk(a, A.w)
             for k, B in ipairs(known) do
                 if B ~= A and fromB[k] and CanFly(A.node.key, B.node.key) then
-                    local c = toA + Dist(A.w[1], A.w[2], B.w[1], B.w[2]) * FLY_FACTOR + FLY_OVERHEAD
-                        + fromB[k]
+                    local secs = FlyTime(A.node.key, B.node.key)
+                    local fly = secs and (secs * FLY_RUN + FLY_TALK)
+                        or (Dist(A.w[1], A.w[2], B.w[1], B.w[2]) * FLY_FACTOR + FLY_OVERHEAD)
+                    local c = toA + fly + fromB[k]
                     if not bestCost or c < bestCost then best, bestCost = { from = A.node, to = B.node }, c end
                     if prev and prev.from and prev.to and A.node.key == prev.from.key and B.node.key == prev.to.key then
                         prevPlan, prevCost = { from = A.node, to = B.node }, c
@@ -643,6 +700,8 @@ do
     M.Continent = Continent
     M.Dist = Dist
     M.FLIGHTS = FLIGHTS
+    M.FlyTime = FlyTime
+    M.NodeKey = NodeKey
     M.GATES = GATES
     M.LearnFlightHere = LearnFlightHere
     M.PCOL = PCOL

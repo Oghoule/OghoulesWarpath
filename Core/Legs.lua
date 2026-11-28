@@ -17,6 +17,7 @@ local lastLeg
 local ON_LEG = 120   -- yards : au-dela, tu n'es sur aucun trajet prevu
 local NEAR_GOAL = 40 -- yards : assez pres de l'objectif, on le vise directement
 local PASSED = 20    -- yards : un point de passage atteint compte comme passe
+local CUT_OFF = 35   -- yards : a cette distance du trajet, on regarde si tu coupes (raccourci)
 
 -- trajets d'une etape, en positions du monde (calcules une fois, gardes)
 local worldCache = {}
@@ -75,6 +76,15 @@ function LegPoint(s, me)
     end
     if not best then return nil end
     local pts, k = best.pts, best.i + 1
+    -- v1.55 (demande de l'auteur) : tu as quitte le trajet et tu es plus pres de l'objectif que le trajet ne
+    -- l'aurait ete, meme sans compter l'ecart : tu as trouve un raccourci, la fleche te laisse couper
+    if best.d > CUT_OFF then
+        local a, b, t = pts[best.i], pts[k], best.t
+        local rest = Route.Dist(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, b[1], b[2])
+        for j = k, #pts - 1 do rest = rest + Route.Dist(pts[j][1], pts[j][2], pts[j + 1][1], pts[j + 1][2]) end
+        local goal = pts[#pts]
+        if Route.Dist(me[1], me[2], goal[1], goal[2]) < rest - best.d then return nil end
+    end
     -- point deja atteint : le suivant
     while k < #pts and Route.Dist(me[1], me[2], pts[k][1], pts[k][2]) <= PASSED do k = k + 1 end
     if k >= #pts then return nil end -- plus rien entre toi et l'objectif : la fleche normale suffit

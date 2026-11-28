@@ -289,6 +289,8 @@ local function CreateOptions()
     opt:SetSize(OW, OH)
     opt:SetPoint("CENTER")
     opt:SetFrameStrata("DIALOG")
+    -- v1.55 : un clic la remet entiere devant (fenetres du mode equipe, dialogues : meme niveau DIALOG)
+    if opt.SetToplevel then opt:SetToplevel(true) end
     local bg = Tex(opt, COL.bg, 0.95, "BACKGROUND"); bg:SetAllPoints()
     K.Border(opt, COL.line, 0.8, "BORDER")
     -- en-tete comme la fenetre du guide : bande plus claire, losange rouge, nom a gauche
@@ -924,6 +926,8 @@ local function CreateOptions()
     end
 
     opt:SetScript("OnShow", function()
+        -- v1.55 : passe entiere devant les autres fenetres de meme niveau (sinon fond et textes se melangent)
+        if opt.Raise then opt:Raise() end
         wipe(statusCache)
         for _, fn in ipairs(showHooks) do fn() end
         RefreshOptions()
