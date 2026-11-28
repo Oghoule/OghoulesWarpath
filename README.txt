@@ -1,6 +1,6 @@
 Oghoule's Warpath - guide de leveling Horde 1-60 pour WoW Forever
 ==================================================================
-Version 1.52. Toutes les races Horde. Guides ecrits a la main de 1 a 60, optimises pour
+Version 1.53. Toutes les races Horde. Guides ecrits a la main de 1 a 60, optimises pour
 l'XP par heure, avec arrets en ville aux changements de zone.
 
 Installation
@@ -18,6 +18,8 @@ Ce que fait l'addon
 - Detours automatiques quand une quete en demande une autre avant.
 - Guides de donjon : /warpath donjon [nom].
 - Quetes de metier : coche tes metiers dans les options (onglet Metiers).
+- Mode equipe : groupe avec d'autres joueurs de Warpath, chacun voit ou en sont les
+  autres ; proposition de jouer ensemble, plan de soiree, consignes (/warpath equipe).
 
 Commandes
 ---------
