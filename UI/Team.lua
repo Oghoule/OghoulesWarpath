@@ -66,11 +66,16 @@ end
 
 -- largeur et positions fixees a chaque ouverture (la langue a pu changer) ; jamais pendant une invitation
 local GEM = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\Gem:10|t  "
-local function Size(peer)
+local function Size(v)
     local bw = ButtonWidth(inv.L.fs)
     local w = math.max(360, 2 * bw + 3 * PAD)
-    -- les titres possibles pendant cette invitation tiennent aussi en entier (la fenetre ne change plus de taille)
-    for _, t in ipairs({ Core.T("teamUses", peer), Core.T("teamWants", peer), Core.T("teamModeTitle") }) do
+    -- les titres possibles pendant cette invitation tiennent aussi en entier (la fenetre ne change plus de taille),
+    -- pour chaque joueur du groupe (a plusieurs, n'importe lequel peut proposer)
+    local titles = { Core.T("teamUsesN"), Core.T("teamModeTitle") }
+    local names = v.names or {}
+    if #names == 0 then names = { v.peer or "" } end
+    for _, n in ipairs(names) do titles[#titles + 1] = Core.T("teamUses", n); titles[#titles + 1] = Core.T("teamWants", n) end
+    for _, t in ipairs(titles) do
         inv.title:SetText(GEM .. Lbl(t))
         local tw = (inv.title.GetUnboundedStringWidth and inv.title:GetUnboundedStringWidth()) or inv.title:GetStringWidth() or 0
         w = math.max(w, math.ceil(tw) + 2 * PAD)
@@ -86,7 +91,7 @@ end
 local function Invite(v)
     if not inv then CreateInvite() end
     if not inv:IsShown() then
-        Size(v.peer or "")
+        Size(v)
         if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPEN) end
     end
     inv.title:SetText(GEM .. Lbl(v.title))
@@ -96,6 +101,7 @@ local function Invite(v)
 end
 
 local function HideInvite() if inv then inv:Hide() end end
+local function InviteShown() return inv and inv:IsShown() and true or false end
 
 -- ecran de choix (etape 3) : DUREE [1 h][2 h][3 h], plan de la soiree, puis une seule activite, « Rester ici »
 local CW = 420
@@ -175,15 +181,17 @@ end
 
 local function HideChoice() if cho then cho:Hide() end end
 
--- bandeau au-dessus de la fenetre du guide (cree quand la fenetre existe ; mis a jour chaque seconde)
+-- bandeau au-dessus de la fenetre du guide, ou de la fenetre compacte quand c'est elle qui est affichee
+-- (cree quand la fenetre existe ; mis a jour chaque seconde)
 local function UpdateBanner()
     if not Core.f then return end
     local info = Group.BannerInfo and Group.BannerInfo()
     if not info then if ban then ban:Hide() end; return end
+    local mini = rawget(Core.f, "mini")
+    local host = (mini and mini.IsShown and mini:IsShown()) and mini or Core.f
     if not ban then
-        ban = CreateFrame("Frame", nil, Core.f)
+        ban = CreateFrame("Frame", nil, host)
         ban:SetHeight(20)
-        ban:SetPoint("BOTTOMLEFT", Core.f, "TOPLEFT", 0, 2); ban:SetPoint("BOTTOMRIGHT", Core.f, "TOPRIGHT", 0, 2)
         local bg = Skin.Tex(ban, Skin.COL.bg, 0.94, "BACKGROUND"); bg:SetAllPoints()
         Skin.Border(ban, Skin.COL.edge)
         ban.name = Skin.FS(ban, 9, Skin.COL.accent, Skin.FONT, "LEFT"); ban.name:SetPoint("LEFT", 8, 0)
@@ -191,6 +199,11 @@ local function UpdateBanner()
         ban.quit:SetPoint("RIGHT", -2, 0)
         if ban.quit.fs.SetFont then ban.quit.fs:SetFont(Skin.FONT, 8, "") end
         ban.dist = Skin.FS(ban, 9, Skin.COL.soft, Skin.FONT, "RIGHT"); ban.dist:SetPoint("RIGHT", ban.quit, "LEFT", -6, 0)
+    end
+    if ban.host ~= host then
+        ban.host = host
+        ban:SetParent(host); ban:ClearAllPoints()
+        ban:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 2); ban:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 0, 2)
     end
     ban.quit:SetLabel(Core.Upper(Core.T("teamQuit")))
     ban.quit:SetWidth(math.max(64, ((ban.quit.fs.GetStringWidth and ban.quit.fs:GetStringWidth()) or 40) + 14))
@@ -209,4 +222,5 @@ end
 do
     local M = ns.Mod.Team
     M.Invite, M.HideInvite, M.Choice, M.HideChoice, M.Start, M.UpdateBanner = Invite, HideInvite, Choice, HideChoice, Start, UpdateBanner
+    M.InviteShown = InviteShown
 end

@@ -12,6 +12,8 @@
 --   D|a,b,c...    quetes rendues (1er nombre entier, les suivants = ecarts : messages courts et independants)
 --   L|id.c,...    quetes du journal (c = 1 : objectifs finis)
 --   +|id  rendue   A|id|c  prise / mise a jour   X|id  retiree   N|niveau   G|guide|parcours
+-- Soiree (dernier champ = joueur vise, vide = tout le groupe) : P|0 propose, P|1 accepte, R refuse, C annule,
+--   S|guide activite, M|plan, Q quitte, J|choisit,autres... (celui qui choisit fait entrer un retardataire)
 local ADDON, ns = ...
 local State = ns.State
 local Core = ns.Mod.Core
@@ -34,13 +36,36 @@ local roster = {}       -- nom -> unite (party1..)
 local diffPending, refreshPending = false, false
 local lastFull = 0
 local B36, Encode, Decode, MyName, Channel, Send, SendFull, OnMessage, OnRoster, Members, Marks, Report
-local sess = nil        -- etape 2 : { peer, state = "ask"|"active", myYes, theirYes, refused, chooser, key, fake }
+-- etape 2 (a plusieurs depuis la fin de la v1.53) : { state = "ask"|"active", myYes, meNo, allNo, accepted,
+-- yes = {nom}, prop = {nom : a propose le premier}, no = {nom}, mates = {nom : dans la soiree}, chooser, key, plan... }
+local sess = nil
 local asked = {}        -- nom -> true : deja invite pendant cette session de jeu
 local teamDone = 0      -- quetes rendues pendant la soiree en equipe (bilan)
-local OnSession, EndTeam
+local OnSession, EndTeam, MateGone, Cands, Mates, Redraw, Pick1, ChoiceLater
 
 local function After(sec, fn)
     if C_Timer and C_Timer.After then C_Timer.After(sec, fn) else fn() end
+end
+
+-- pas de fenetre du mode equipe en plein combat : on attend la fin du combat
+local function Calm()
+    return not ((InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")))
+end
+local function WhenCalm(fn)
+    if Calm() then fn() else After(2, function() WhenCalm(fn) end) end
+end
+
+local function SortedKeys(t)
+    local list = {}
+    for k in pairs(t or {}) do list[#list + 1] = k end
+    table.sort(list)
+    return list
+end
+
+-- « Paul », « Paul et Marie », « Paul, Marie et Lea »
+local function NameList(list)
+    if #list <= 1 then return list[1] or "?" end
+    return table.concat(list, ", ", 1, #list - 1) .. Core.T("teamAnd") .. list[#list]
 end
 
 function B36(n)
@@ -218,15 +243,17 @@ function OnMessage(msg, sender, fake)
         for v in (rest .. "|"):gmatch("([^|]*)|") do f[#f + 1] = v end
         local ver, lvl, route, guide, ask = f[1], f[2], f[3], f[4], f[5]
         p.ver, p.lvl, p.route, p.guide = ver, tonumber(lvl or "", 36) or 0, route, guide
+        p.live = true   -- a Warpath aujourd'hui (la memoire DB.team seule ne suffit pas : il a pu retirer l'addon)
         p.xp, p.xpmax = tonumber(f[6] or "", 36), tonumber(f[7] or "", 36)
         p.done, p.log = {}, {}
         local now = GetTime and GetTime() or 0
         if ask == "1" and not fake and now - lastFull > 10 then After(1 + math.random() * 2, function() SendFull(false) end) end
         OnSession("I", name, nil, fake)
-    elseif tag == "P" or tag == "R" or tag == "C" or tag == "S" or tag == "Q" or tag == "M" then
+    elseif tag == "P" or tag == "R" or tag == "C" or tag == "S" or tag == "Q" or tag == "M" or tag == "J" then
         -- etape 2 : invitation et soiree en equipe (le dernier champ = joueur vise)
         local a, target = rest:match("^([^|]*)|?(.*)$")
-        if target == "" or target == MyName() or fake then OnSession(tag, name, a, fake) end
+        -- (un joueur d'un autre royaume ecrit « Moi-Royaume » : on compare sans le royaume)
+        if target == "" or target == MyName() or target:gsub("%-.*$", "") == MyName() or fake then OnSession(tag, name, a, fake) end
         return
     elseif tag == "D" then
         for _, id in ipairs(Decode(rest)) do p.done[id] = true end
@@ -294,9 +321,21 @@ local function OnTurnIn(id)
     OnLocalChange()
 end
 
+-- fin de soiree : retour au guide d'avant la soiree (DB.teamBack)
+local function RestoreBack()
+    local back = State.DB and State.DB.teamBack
+    if State.DB then State.DB.teamBack, State.DB.teamSess = nil, nil end
+    if back then
+        if Core.IS_DUNGEON[State.DB.guide] and not Core.IS_DUNGEON[back.guide or ""] then State.DB.main = nil end
+        State.DB.manual = back.manual
+        local k = back.manual and back.guide or Flow.AutoPick()
+        if k and Core.Guides[k] then Flow.SetGuide(k) end
+    end
+end
+
 -- composition du groupe : un nouveau membre -> envoi complet (il en fait autant de son cote)
 function OnRoster(login)
-    local now, fresh = {}, false
+    local now, fresh, unknown = {}, false, false
     local n = (GetNumGroupMembers and GetNumGroupMembers()) or 0
     if n > 1 then
         local raid = IsInRaid and IsInRaid()
@@ -310,22 +349,43 @@ function OnRoster(login)
                     now[s] = unit
                     if not roster[s] then fresh = true end
                 end
-            end
+            else unknown = true end
         end
     end
+    -- un membre au nom encore inconnu (chargement) : on garde ceux qu'on connaissait, personne n'est compte parti
+    if unknown then for name, unit in pairs(roster) do if not now[name] then now[name] = unit end end end
+    -- parti du groupe : il pourra etre invite de nouveau s'il revient
+    for name in pairs(roster) do if not now[name] then asked[name] = nil end end
     roster = now
-    -- etape 2 : le coequipier a quitte le groupe -> fin de la soiree en equipe (ou de l'invitation)
-    if sess and not sess.fake and not now[sess.peer] then
-        if sess.state == "active" then EndTeam("teamLeft") else sess = nil; pcall(Team.HideInvite) end
+    -- etape 2 : un coequipier a quitte le groupe -> il sort de la soiree (fin quand il n'en reste aucun)
+    if sess and sess.state == "active" then
+        for _, n in ipairs(Mates()) do
+            if not now[n] and not (peers[n] and peers[n].fake) then MateGone(n, "teamLeft") end
+        end
+    elseif sess then
+        -- invitation : ceux qui sont partis ne comptent plus (ni leur oui, ni leur non)
+        for _, t in ipairs({ sess.yes, sess.prop, sess.no }) do
+            for name in pairs(t) do if name ~= MyName() and not now[name] and not (peers[name] and peers[name].fake) then t[name] = nil end end
+        end
+        if #Cands() == 0 then sess = nil; pcall(Team.HideInvite) else Redraw() end
     end
-    -- apres un /reload : la soiree reprend si le coequipier est encore la
+    -- apres un /reload : la soiree reprend avec les coequipiers encore la (sinon : retour au guide d'avant)
     if login and not sess and State.DB and type(State.DB.teamSess) == "table" then
-        local ts = State.DB.teamSess
-        if ts.peer and now[ts.peer] then
-            sess = { peer = ts.peer, state = "active", key = ts.key, chooser = ts.chooser, plan = ts.plan, planMin = ts.planMin, idx = ts.idx,
-                     t0 = GetTime and GetTime() or 0 }
-            asked[ts.peer] = true
-        else State.DB.teamSess, State.DB.teamBack = nil, nil end
+        local ts, mates = State.DB.teamSess, {}
+        for _, n in ipairs(ts.mates or { ts.peer }) do if now[n] then mates[n] = true; asked[n] = true end end
+        if next(mates) then
+            sess = { state = "active", yes = {}, prop = {}, no = {}, mates = mates, key = ts.key, chooser = ts.chooser,
+                     plan = ts.plan, planMin = ts.planMin, idx = ts.idx, t0 = GetTime and GetTime() or 0 }
+            if sess.chooser ~= MyName() and not mates[sess.chooser or ""] then
+                local set = { [MyName()] = true }
+                for n in pairs(mates) do set[n] = true end
+                sess.chooser = Pick1(set)
+            end
+            -- /reload pendant le choix de l'activite : l'ecran de choix revient (ou l'attente chez les autres)
+            if not sess.key then
+                if sess.chooser == MyName() then ChoiceLater() else Redraw() end
+            end
+        else RestoreBack() end
     end
     if (fresh or login) and next(now) then After(1 + math.random() * 2, function() SendFull(login and true or false) end) end
     if not next(now) then lastLog = nil end
@@ -344,7 +404,7 @@ end
 
 local function StatusFor(m, ids)
     local p = m.peer
-    if p and (p.ver or p.fake) then
+    if p and (p.live or p.fake) then
         local all, inlog = true, false
         for _, id in ipairs(ids) do
             if not p.done[id] then all = false end
@@ -386,14 +446,24 @@ local function Names()
 end
 
 -- faux coequipier : ton etat, modifie, passe par les vrais messages (encodage + decodage)
-local function Test(off)
-    local name = Core.T("teamTestName")
-    -- (etape 2) la soiree ou l'invitation du faux coequipier s'arrete avec lui
-    if sess and sess.fake then
-        if sess.state == "active" then EndTeam("teamEnd") else sess = nil; pcall(Team.HideInvite); pcall(Team.HideChoice) end
+-- two = true : un 2e faux coequipier, qui refuse (seul lui reste hors de la soiree)
+local function Test(off, two)
+    -- (etape 2) la soiree ou l'invitation des faux coequipiers s'arrete avec eux
+    local hasFake = false
+    for _, p in pairs(peers) do if p.fake then hasFake = true end end
+    if sess and hasFake then
+        if sess.state == "active" then EndTeam("teamEnd", NameList(Mates())) else sess = nil; pcall(Team.HideInvite); pcall(Team.HideChoice) end
     end
     for n, p in pairs(peers) do if p.fake then peers[n] = nil end end
     if off then Core.say(Core.T("teamTestOff")); ScheduleRefresh(); return end
+    if two then
+        -- le refuseur arrive en premier : son invitation est ouverte quand le 1er faux coequipier arrive
+        local n2 = Core.T("teamTestName2")
+        asked[n2] = nil
+        OnMessage(table.concat({ "I", Core.VERSION or "?", B36(math.max(1, (UnitLevel and UnitLevel("player") or 2) + 1)), Core.Parcours(), tostring(State.DB and State.DB.guide or ""), "0" }, "|"), n2, true)
+        peers[n2].refuser = true
+    end
+    local name = Core.T("teamTestName")
     asked[name] = nil   -- le faux coequipier invite a chaque test (fenetre, reponses automatiques, choix)
     local done = {}
     for _, id in ipairs(MyDone()) do if id % 3 ~= 0 then done[#done + 1] = id end end
@@ -419,6 +489,7 @@ function Report(arg)
     if arg == "off" then State.DB.teamShare = false
     elseif arg == "on" then State.DB.teamShare = nil; SendFull(true)
     elseif arg == "test" then Test(false); Report(""); return
+    elseif arg == "test 2" then Test(false, true); Report(""); return
     elseif arg == "test off" then Test(true); return
     elseif arg == "suite" or arg == "next" then pcall(ns.Mod.Group.GoNext); return end
     Core.say(Core.T("teamShare", ShareOn() and Core.T("shareOn") or Core.T("shareOff")))
@@ -426,7 +497,7 @@ function Report(arg)
     if #list == 0 then Core.say(Core.T("teamNone")); return end
     for _, m in ipairs(list) do
         local p = m.peer
-        if p and (p.ver or p.fake) then
+        if p and (p.live or p.fake) then
             local nd, nl = 0, 0
             for _ in pairs(p.done) do nd = nd + 1 end
             for _ in pairs(p.log) do nl = nl + 1 end
@@ -480,10 +551,40 @@ local function Need(p, id, lvl)
     return l >= lvl - 7 and l <= lvl + 4
 end
 
--- l'equipe : toi + le coequipier de la soiree (ou de l'invitation)
+-- joueurs du groupe qui ont Warpath (et faux coequipiers) : ceux qu'on invite (4 au plus, comme les pastilles)
+function Cands()
+    local list = {}
+    for name, p in pairs(peers) do if p.fake or (p.live and roster[name]) then list[#list + 1] = name end end
+    table.sort(list)
+    while #list > 4 do table.remove(list) end
+    return list
+end
+
+-- coequipiers de la soiree (tries)
+function Mates() return SortedKeys(sess and sess.mates) end
+
+-- parmi un ensemble de noms : le chef de groupe, sinon le premier dans l'ordre alphabetique
+-- (tout le monde fait le meme calcul avec les memes messages : meme resultat partout)
+function Pick1(set)
+    local best
+    for n in pairs(set) do
+        local unit = (n == MyName()) and "player" or roster[n]
+        if unit and UnitIsGroupLeader and UnitIsGroupLeader(unit) then return n end
+        if not best or n < best then best = n end
+    end
+    return best
+end
+
+-- l'equipe : toi + les coequipiers de la soiree (pendant l'invitation : ceux qui ont dit oui, sinon tous)
 local function Crew()
     local crew = { { name = MyName(), lvl = UnitLevel and UnitLevel("player") or 1 } }
-    if sess and peers[sess.peer] then crew[2] = { name = sess.peer, peer = peers[sess.peer], lvl = peers[sess.peer].lvl or 1 } end
+    local names = {}
+    if sess and sess.state == "active" then names = Mates()
+    elseif sess then names = SortedKeys(sess.yes); if #names == 0 then names = Cands() end end
+    for _, n in ipairs(names) do
+        local p = peers[n]
+        if p and not (sess and sess.no[n]) then crew[#crew + 1] = { name = n, peer = p, lvl = p.lvl or 1 } end
+    end
     return crew
 end
 
@@ -526,13 +627,18 @@ local function Proposals()
     local function add(a, kind) if a and not used[a.key] then used[a.key] = true; a.kind = kind; list[#list + 1] = a end end
     for _, a in ipairs(acts) do if not a.dungeon then add(a, "zone"); break end end
     for _, a in ipairs(acts) do if a.dungeon and a.common > 0 then add(a, "dungeon"); break end end
-    if #crew > 1 and math.abs((crew[1].lvl or 0) - (crew[2].lvl or 0)) >= 3 then
-        local lowC = (crew[1].lvl < crew[2].lvl) and 1 or 2
+    -- rattrapage : le plus bas a 3 niveaux ou plus du plus haut
+    local lowC, highC = 1, 1
+    for c, m in ipairs(crew) do
+        if (m.lvl or 0) < (crew[lowC].lvl or 0) then lowC = c end
+        if (m.lvl or 0) > (crew[highC].lvl or 0) then highC = c end
+    end
+    if #crew > 1 and (crew[highC].lvl or 0) - (crew[lowC].lvl or 0) >= 3 then
         local best
         for _, a in ipairs(acts) do
             if not a.dungeon and not used[a.key] and (not best or (a.xps[lowC] or 0) > (best.xps[lowC] or 0)) then best = a end
         end
-        if best then best.low = crew[lowC].name; add(best, "catchup") end
+        if best then best.low, best.lowC = crew[lowC].name, lowC; add(best, "catchup") end
     end
     for _, a in ipairs(acts) do if #list >= 3 then break end; if not a.dungeon then add(a, "zone") end end
     return list, crew
@@ -550,65 +656,91 @@ local function ProposalText(a, crew)
     local parts = {}
     for c, m in ipairs(crew) do parts[#parts + 1] = (c == 1 and Core.T("teamYou") or m.name) .. " " .. (a.counts[c] or 0) end
     local l2 = Core.T("teamCommonN", a.common) .. "  ·  " .. table.concat(parts, "  ·  ")
-    if a.kind == "catchup" and a.low then l2 = Core.T("teamCatchupSub", a.low, a.counts[a.low == crew[1].name and 1 or 2] or 0) end
+    if a.kind == "catchup" and a.low then l2 = Core.T("teamCatchupSub", a.low, a.counts[a.lowC or 1] or 0) end
     return l1, l2
 end
 
-local function SendTo(tag, arg)
-    local msg = tag .. "|" .. (arg or "") .. "|" .. (sess and sess.peer or "")
-    if sess and sess.fake then
-        -- faux coequipier : il repond tout seul (pour tester sans 2e compte)
-        local name = sess.peer
-        if tag == "P" and arg == "0" then After(1.5, function() OnMessage("P|1|", name, true) end)
-        elseif tag == "P" and arg == "1" then
-            After(2, function()
-                local list = Proposals()
-                if sess and sess.state == "active" and list[1] then OnMessage("S|" .. list[1].key .. "|", name, true) end
-            end)
+-- faux coequipiers : ils repondent tout seuls (pour tester sans 2e compte) ; le refuseur ne dit jamais oui
+local function FakeReplies(tag, arg)
+    if not (sess and tag == "P" and arg == "0") then return end
+    local k = 0
+    for _, n in ipairs(Cands()) do
+        local p = peers[n]
+        if p and p.fake and not p.refuser and not sess.yes[n] and not sess.no[n] then
+            k = k + 1
+            After(1.5 * k, function() OnMessage("P|1|", n, true) end)
         end
-        return
     end
-    Send({ msg })
+end
+
+-- target = nil : tout le groupe
+local function SendTo(tag, arg, target)
+    Send({ tag .. "|" .. (arg or "") .. "|" .. (target or "") })
+    FakeReplies(tag, arg)
 end
 
 -- vue de la fenetre d'invitation : titre, 2 lignes, libelles et etat des 2 boutons (toujours a la meme place)
 local function InviteView()
-    local o, p = sess.peer, peers[sess.peer] or {}
-    local v = { peer = o, title = Core.T("teamUses", o), l1 = "", l2 = "", L = Core.T("teamPlay"), R = Core.T("teamSolo"), lOn = true, rOn = true }
+    local cands = Cands()
+    local multi = #cands > 1
+    local yesN, noN = SortedKeys(sess.yes), SortedKeys(sess.no)
+    local prop
+    for _, n in ipairs(SortedKeys(sess.prop)) do if n ~= MyName() then prop = prop or n end end
+    local o = prop or yesN[1] or cands[1] or "?"
+    local p = peers[o] or {}
+    local names = {}
+    for _, m in ipairs(Members()) do names[#names + 1] = m.name end
+    local v = { peer = o, names = names, title = multi and Core.T("teamUsesN") or Core.T("teamUses", o), l1 = "", l2 = "",
+                L = Core.T("teamPlay"), R = Core.T("teamSolo"), lOn = true, rOn = true }
     if sess.state == "active" then
         v.title, v.l1, v.lOn, v.rOn = Core.T("teamModeTitle"), Core.T("teamWaitChoice", sess.chooser or o), false, false
-        v.L, v.R = sess.theirYes and Core.T("teamAccept") or Core.T("teamPlay"), sess.theirYes and Core.T("teamRefuse") or Core.T("teamCancel")
-    elseif sess.refused then
-        v.l1 = (sess.refused == MyName()) and Core.T("teamKeep") or Core.T("teamRefused", o)
+        v.L, v.R = sess.accepted and Core.T("teamAccept") or Core.T("teamPlay"), sess.accepted and Core.T("teamRefuse") or Core.T("teamCancel")
+    elseif sess.meNo or sess.allNo then
+        v.l1 = sess.meNo and Core.T("teamKeep") or Core.T(#noN > 1 and "teamRefusedN" or "teamRefused", NameList(noN))
         v.lOn, v.rOn = false, false
-        if sess.theirYes then v.L, v.R = Core.T("teamAccept"), Core.T("teamRefuse") end
+        if #yesN > 0 then v.L, v.R = Core.T("teamAccept"), Core.T("teamRefuse") end
     elseif sess.myYes then
-        v.l1, v.l2 = "|cff9cc7a8" .. Core.T("teamSent") .. "|r", Core.T("teamWaiting", o)
+        v.l1, v.l2 = "|cff9cc7a8" .. Core.T("teamSent") .. "|r", Core.T("teamWaiting", multi and Core.T("teamTheGroup") or o)
         v.lOn, v.R = false, Core.T("teamCancel")
-    elseif sess.theirYes then
+    elseif #yesN > 0 then
         v.title, v.l1 = Core.T("teamWants", o), Core.T("teamChooses", o)
         v.L, v.R = Core.T("teamAccept"), Core.T("teamRefuse")
     end
-    if v.l1 == "" or (not sess.myYes and not sess.refused and sess.state ~= "active") then
+    if v.l1 == "" or (not sess.myYes and not sess.meNo and not sess.allNo and sess.state ~= "active") then
         local route = Core.T(p.route == "warband" and "teamWarband" or "teamScout")
         local best = sess.best
         local info = Core.T("teamInfo", p.lvl or 0, route)
+        if multi then info = "" end
         if v.l1 == "" then v.l1 = info else v.l2 = info end
         if best and v.l2 == "" then v.l2 = Core.T("teamBest", GuideName(best.key), best.common) end
+        if v.l1 == "" then v.l1, v.l2 = v.l2, "" end
+    end
+    -- a plusieurs : qui a dit oui, qui a dit non
+    if multi and sess.state ~= "active" and not sess.meNo then
+        local st = {}
+        if #yesN > 0 then st[#st + 1] = "|cff9cc7a8" .. Core.T("teamYesList", NameList(yesN)) .. "|r" end
+        if #noN > 0 then st[#st + 1] = "|cff8c7f62" .. Core.T("teamNoList", NameList(noN)) .. "|r" end
+        if #st > 0 then v.l2 = table.concat(st, "   ") end
     end
     return v
 end
 
-local function Redraw()
+local redrawWait = false
+function Redraw()
     if not sess then pcall(Team.HideInvite); return end
-    if sess.state == "active" and sess.chooser == MyName() and not sess.key then return end
+    if sess.state == "active" and sess.chooser == MyName() and not sess.key then pcall(Team.HideInvite); return end
     if sess.state == "active" and sess.key then pcall(Team.HideInvite); return end
+    -- en combat : la fenetre ne s'ouvre pas (si elle est deja ouverte, elle se met a jour)
+    if not Calm() and not (Team.InviteShown and Team.InviteShown()) then
+        if not redrawWait then redrawWait = true; WhenCalm(function() redrawWait = false; Redraw() end) end
+        return
+    end
     pcall(Team.Invite, InviteView())
 end
 
 local function SaveSess()
     if not (sess and State.DB) then return end
-    State.DB.teamSess = { peer = sess.peer, key = sess.key, chooser = sess.chooser, plan = sess.plan, planMin = sess.planMin, idx = sess.idx }
+    State.DB.teamSess = { mates = Mates(), key = sess.key, chooser = sess.chooser, plan = sess.plan, planMin = sess.planMin, idx = sess.idx }
 end
 
 local function ApplyActivity(key)
@@ -622,7 +754,7 @@ local function ApplyActivity(key)
     sess.t0, sess.nextAsked = GetTime and GetTime() or 0, nil
     SaveSess()
     pcall(Team.HideInvite); pcall(Team.HideChoice)
-    Core.say(Core.T("teamStart", sess.peer, GuideName(key)))
+    Core.say(Core.T("teamStart", NameList(Mates()), GuideName(key)))
     ScheduleRefresh()
 end
 
@@ -771,7 +903,7 @@ local function Tick()
     local over = sess.t0 and (now - sess.t0) >= mins * 60 * 1.1
     local left = Core.IS_DUNGEON[key] and State.DB.guide ~= key and sess.t0 and (now - sess.t0) > 300   -- sorti du donjon
     local ended = State.steps and State.current and State.current > #State.steps
-    if over or left or ended then
+    if (over or left or ended) and Calm() then   -- (en combat : on reessaie 30 s plus tard)
         sess.nextAsked = sess.idx
         local nk = sess.plan[sess.idx + 1]
         pcall(Skin.Toast, Core.T("teamNextHead"), Core.T("teamNext", GuideName(nk)), GoNext)
@@ -779,26 +911,49 @@ local function Tick()
     end
 end
 
+-- celui qui choisit : parmi ceux qui ont propose les premiers (P|0 croises : chef de groupe, sinon alphabetique)
+local function Chooser()
+    if next(sess.prop) then return Pick1(sess.prop) end
+    -- personne n'a propose (proposition annulee entre-temps) : meme calcul chez tous, sur ceux qui ont dit oui
+    local set = { [MyName()] = true }
+    for n in pairs(sess.yes) do set[n] = true end
+    return Pick1(set)
+end
+
+function ChoiceLater()
+    WhenCalm(function() if TeamOn() and sess.chooser == MyName() and not sess.key then ShowChoice() end end)
+end
+
+-- la soiree commence (pour moi) : avec tous ceux qui ont dit oui ; ceux qui ont dit non restent sur leur guide
 local function Activate(chooser)
     sess.state, sess.chooser = "active", chooser
+    sess.mates = {}
+    -- (seulement ceux encore dans le groupe)
+    for n in pairs(sess.yes) do
+        if not sess.no[n] and (roster[n] or (peers[n] and peers[n].fake)) then sess.mates[n] = true end
+    end
+    -- personne avec moi (ceux qui ont dit oui ne sont plus dans le groupe) : on reste a l'invitation
+    if not next(sess.mates) then sess.state, sess.chooser = "ask", nil; Redraw(); return end
     teamDone = 0
+    SaveSess()
     if chooser == MyName() then
         local acts = Activities()
         if #acts == 0 then
-            pcall(Team.HideInvite)
-            Core.say(Core.T("teamNoActivity")); sess.key = State.DB.guide; SaveSess(); ScheduleRefresh(); return
+            -- aucune activite commune : on reste ici, et les autres le savent (sinon ils attendent mon choix)
+            Core.say(Core.T("teamNoActivity")); Pick("stay"); return
         end
-        ShowChoice(120)
+        ChoiceLater()
     else
         Redraw()
+        -- faux coequipier qui choisit : il prend la meilleure activite
+        local p = peers[chooser]
+        if p and p.fake then
+            After(2, function()
+                local list = Proposals()
+                if TeamOn() and not sess.key and sess.chooser == chooser and list[1] then OnMessage("S|" .. list[1].key .. "|", chooser, true) end
+            end)
+        end
     end
-end
-
--- egalite : le chef de groupe choisit, sinon le premier nom dans l'ordre alphabetique
-local function TieChooser(o)
-    if UnitIsGroupLeader and UnitIsGroupLeader("player") then return MyName() end
-    if roster[o] and UnitIsGroupLeader and UnitIsGroupLeader(roster[o]) then return o end
-    return (MyName() < o) and MyName() or o
 end
 
 local function CloseLater(sec)
@@ -806,111 +961,215 @@ local function CloseLater(sec)
     After(sec, function() if sess == s and sess.state ~= "active" then sess = nil; pcall(Team.HideInvite) end end)
 end
 
+-- tout le monde a dit non ?
+local function AllRefused()
+    local c = Cands()
+    if #c == 0 then return true end
+    for _, n in ipairs(c) do if not sess.no[n] then return false end end
+    return true
+end
+
 -- clics dans la fenetre d'invitation (gauche = oui, droite = non / annuler)
 local function Click(yes)
-    if not sess or sess.state == "active" or sess.refused then return end
+    if not sess or sess.state == "active" or sess.meNo or sess.allNo then return end
     if yes then
         if sess.myYes then return end
-        if sess.theirYes then SendTo("P", "1"); Activate(sess.peer); return end
-        sess.myYes = true; SendTo("P", "0")
+        sess.myYes = true
+        if next(sess.yes) then sess.accepted = true; SendTo("P", "1"); Activate(Chooser()); return end
+        sess.prop[MyName()] = true; SendTo("P", "0")
     elseif sess.myYes then
-        sess.myYes = false; SendTo("C", "")
+        sess.myYes = false; sess.prop[MyName()] = nil; SendTo("C", "")
     else
-        sess.refused = MyName(); SendTo("R", ""); CloseLater(2.5)
+        sess.meNo = true; SendTo("R", ""); CloseLater(2.5)
     end
     Redraw()
 end
 
+-- un coequipier quitte la soiree (ou le groupe) : la soiree continue pour les autres
+function MateGone(name, reason)
+    if not TeamOn() or not sess.mates[name] then return end
+    sess.mates[name] = nil
+    if not next(sess.mates) then EndTeam(reason, name); return end
+    Core.say(Core.T("teamMateLeft", name))
+    if sess.chooser == name then
+        local set = { [MyName()] = true }
+        for n in pairs(sess.mates) do set[n] = true end
+        sess.chooser = Pick1(set)
+        if not sess.key then
+            if sess.chooser == MyName() then ChoiceLater() else Redraw() end   -- (« X choisit... » avec le nouveau nom)
+        end
+    end
+    SaveSess(); ScheduleRefresh()
+end
+
+-- soiree en cours : un joueur du groupe dit oui -> il rejoint (celui qui choisit lui envoie l'activite)
+-- Celui qui choisit ne change pas : meme une proposition croisee (P|0) d'un retardataire ne compte que comme un oui ;
+-- le message J lui dit qui choisit (et corrige son propre calcul s'il en avait fait un autre).
+local function Join(name, a)
+    if sess.no[name] then return end
+    if sess.mates[name] then return end
+    sess.mates[name] = true
+    SaveSess()
+    if sess.chooser == MyName() then
+        local others = { MyName() }
+        for _, n in ipairs(Mates()) do if n ~= name then others[#others + 1] = n end end
+        SendTo("J", table.concat(others, ","), name)
+        if sess.plan then SendTo("M", table.concat(sess.plan, ","), name) end
+        if sess.key then SendTo("S", sess.key, name) end
+    end
+    if sess.key then Core.say(Core.T("teamJoined", name)) end
+    ScheduleRefresh()
+end
+
 function OnSession(tag, name, a, fake)
     if tag == "I" then
-        -- un coequipier avec Warpath arrive : invitation (une fois par joueur et par session de jeu)
-        if asked[name] or sess or not ShareOn() or (State.DB and State.DB.teamAsk == false) then return end
+        -- un joueur avec Warpath arrive : invitation (une fois par joueur et par session de jeu)
+        if not ShareOn() or (State.DB and State.DB.teamAsk == false) then return end
         if not fake and not roster[name] then return end
+        if TeamOn() then
+            -- soiree en cours : celui qui choisit invite le nouveau venu
+            if sess.chooser == MyName() and not sess.mates[name] and not asked[name] then
+                asked[name] = true
+                After(2, function() if TeamOn() and not sess.mates[name] then SendTo("P", "0", name) end end)
+            end
+            return
+        end
+        if asked[name] then return end
         asked[name] = true
+        if sess then Redraw(); return end   -- invitation deja ouverte : un joueur de plus
         After(fake and 0.2 or 2, function()
-            if sess then return end
-            sess = { peer = name, state = "ask", fake = fake or nil }
+            if sess then Redraw(); return end
+            sess = { state = "ask", yes = {}, prop = {}, no = {}, mates = {} }
             local list = Proposals(); sess.best = list[1]
             Redraw()
-            -- faux coequipier : s'il ne se passe rien, il propose lui-meme (pour voir Accepter / Refuser)
-            if fake then After(8, function() if sess and sess.fake and sess.state == "ask" and not sess.myYes and not sess.refused then OnMessage("P|0|", name, true) end end) end
-            -- personne ne clique : la fenetre se ferme seule
-            After(45, function() if sess and sess.peer == name and sess.state == "ask" and not sess.myYes and not sess.theirYes then sess = nil; pcall(Team.HideInvite) end end)
+            local s = sess
+            -- faux coequipiers : le refuseur dit non, l'autre propose s'il ne se passe rien (pour voir Accepter / Refuser)
+            local proposer
+            for _, n in ipairs(Cands()) do
+                local p = peers[n]
+                if p and p.fake and p.refuser then After(5, function() if sess == s then OnMessage("R||", n, true) end end)
+                elseif p and p.fake and not proposer then proposer = n end
+            end
+            if proposer then
+                After(8, function() if sess == s and sess.state == "ask" and not sess.myYes and not sess.meNo and not next(sess.yes) then OnMessage("P|0|", proposer, true) end end)
+            end
+            -- personne ne clique : la fenetre se ferme seule, 45 s apres s'etre affichee (pas pendant un combat ou elle attend)
+            local function Shown() return Team.InviteShown and Team.InviteShown() end
+            s.seen = Shown()
+            local function Expire()
+                if sess ~= s or sess.state ~= "ask" or sess.myYes or next(sess.yes) then return end
+                if not Shown() then After(5, Expire); return end
+                if not s.seen then s.seen = true; After(45, Expire); return end
+                sess = nil; pcall(Team.HideInvite)
+            end
+            After(45, Expire)
         end)
         return
     end
     if tag == "Q" then
-        if sess and sess.peer == name and sess.state == "active" then EndTeam("teamPeerQuit") end
+        if TeamOn() then MateGone(name, "teamPeerQuit") end
         return
     end
     if tag == "S" then
-        if sess and sess.peer == name and sess.state == "active" then ApplyActivity(a) end
+        -- l'activite vient de celui qui choisit (celui qui l'envoie choisit : les avis divergents se rejoignent)
+        if TeamOn() and (sess.mates[name] or sess.chooser == name) then sess.chooser = name; sess.mates[name] = true; ApplyActivity(a) end
         return
     end
     if tag == "M" then
-        -- (etape 3) plan de la soiree choisi par l'autre : pour le bandeau (1/2...)
-        if sess and sess.peer == name and sess.state == "active" then
+        -- (etape 3) plan de la soiree choisi par un autre : pour le bandeau (1/2...)
+        if TeamOn() and sess.mates[name] then
             sess.plan, sess.planMin = {}, nil
             for k in tostring(a or ""):gmatch("[^,]+") do sess.plan[#sess.plan + 1] = k end
         end
         return
     end
-    if not sess then
-        -- proposition recue sans fenetre ouverte (invitation fermee) : on la rouvre
-        if tag ~= "P" or not ShareOn() then return end
-        sess = { peer = name, state = "ask", fake = fake or nil }; asked[name] = true
+    if tag == "J" then
+        -- on entre dans une soiree deja lancee : a = celui qui choisit, puis les autres
+        if not (sess and sess.myYes) then return end
+        local list = {}
+        for n in tostring(a or ""):gmatch("[^,]+") do if n ~= MyName() then list[#list + 1] = n end end
+        if not list[1] then return end
+        for _, n in ipairs(list) do sess.yes[n] = true end
+        if sess.state ~= "active" then Activate(list[1]) end
+        -- J fait foi : si je me croyais celui qui choisit (propositions croisees), l'ecran de choix se ferme
+        if sess.chooser == MyName() and not sess.key then pcall(Team.HideChoice) end
+        sess.chooser = list[1]
+        for _, n in ipairs(list) do sess.mates[n] = true end
+        SaveSess(); Redraw(); ScheduleRefresh()
+        return
     end
-    if sess.peer ~= name or sess.state == "active" then return end
+    if not sess then
+        -- nouvelle proposition recue sans fenetre ouverte (invitation fermee ou expiree) : on la rouvre ;
+        -- jamais pour une simple acceptation (P|1) : celui qui a refuse ne voit pas revenir la fenetre
+        if tag ~= "P" or a ~= "0" or not ShareOn() or (State.DB and State.DB.teamAsk == false) then return end
+        sess = { state = "ask", yes = {}, prop = {}, no = {}, mates = {} }; asked[name] = true
+    end
+    if TeamOn() then
+        if tag == "P" then Join(name, a)
+        elseif tag == "R" then sess.no[name] = true
+        elseif tag == "C" and sess.mates[name] and not sess.key then
+            -- il a annule sa proposition au moment ou j'acceptais (messages croises) : retour a l'invitation
+            sess.state, sess.mates, sess.yes[name], sess.prop[name] = "ask", {}, nil, nil
+            pcall(Team.HideChoice)
+            if sess.myYes and next(sess.yes) then Activate(Chooser()); return end
+            Redraw()
+        end
+        return
+    end
     if tag == "P" then
-        if sess.myYes then Activate((a == "1") and MyName() or TieChooser(name)); return end
-        sess.theirYes = true
+        sess.no[name] = nil
+        sess.yes[name] = true
+        if a == "0" then sess.prop[name] = true end
+        if sess.myYes then Activate(Chooser()); return end
     elseif tag == "R" then
-        sess.refused = name; CloseLater(3)
+        sess.no[name], sess.yes[name], sess.prop[name] = true, nil, nil
+        if AllRefused() then sess.allNo = true; CloseLater(3) end
     elseif tag == "C" then
-        sess.theirYes = false
+        sess.yes[name], sess.prop[name] = nil, nil
     end
     Redraw()
 end
 
-function EndTeam(reason)
+function EndTeam(reason, who)
     if not sess then return end
-    local peer = sess.peer
+    who = who or NameList(Mates())
     sess = nil
     pcall(Team.HideInvite); pcall(Team.HideChoice)
-    local back = State.DB and State.DB.teamBack
-    if State.DB then State.DB.teamBack, State.DB.teamSess = nil, nil end
-    if back then
-        if Core.IS_DUNGEON[State.DB.guide] and not Core.IS_DUNGEON[back.guide or ""] then State.DB.main = nil end
-        State.DB.manual = back.manual
-        local k = back.manual and back.guide or Flow.AutoPick()
-        if k and Core.Guides[k] then Flow.SetGuide(k) end
-    end
-    Core.say(Core.T(reason or "teamEnd", peer) .. " " .. Core.T("teamSummary", teamDone))
+    RestoreBack()
+    Core.say(Core.T(reason or "teamEnd", who) .. " " .. Core.T("teamSummary", teamDone))
     ScheduleRefresh()
 end
 
 local function Quit()
     if not TeamOn() then return end
     SendTo("Q", "")
-    EndTeam("teamEnd")
+    EndTeam("teamEnd", NameList(Mates()))
 end
 
 -- bandeau : nom du coequipier et distance (meme carte seulement)
 local function BannerInfo()
     if not TeamOn() then return nil end
-    local info = { name = sess.peer }
+    -- a plusieurs : distance du plus loin (« loin » si l'un d'eux est sur une autre carte)
+    local mates = Mates()
+    local info = { name = (#mates <= 2) and NameList(mates) or (mates[1] .. " +" .. (#mates - 1)) }
     if sess.plan and #sess.plan > 1 then info.plan = (sess.idx or 1) .. "/" .. #sess.plan end
-    local unit = roster[sess.peer]
-    if unit and C_Map and C_Map.GetBestMapForUnit then
-        pcall(function()
-            local m = C_Map.GetBestMapForUnit("player")
-            local a, b = ns.MapAPI.PlayerPos(m, "player"), ns.MapAPI.PlayerPos(m, unit)
-            if a and b and a.x and b.x then
-                local p, q = Route.WP(m, a.x * 100, a.y * 100), Route.WP(m, b.x * 100, b.y * 100)
-                if p and q then info.dist = math.floor(Route.Dist(p[1], p[2], q[1], q[2]) + 0.5) end
-            end
-        end)
+    local far = 0
+    for _, n in ipairs(mates) do
+        local unit, d = roster[n], nil
+        if unit and C_Map and C_Map.GetBestMapForUnit then
+            pcall(function()
+                local m = C_Map.GetBestMapForUnit("player")
+                local a, b = ns.MapAPI.PlayerPos(m, "player"), ns.MapAPI.PlayerPos(m, unit)
+                if a and b and a.x and b.x then
+                    local p, q = Route.WP(m, a.x * 100, a.y * 100), Route.WP(m, b.x * 100, b.y * 100)
+                    if p and q then d = math.floor(Route.Dist(p[1], p[2], q[1], q[2]) + 0.5) end
+                end
+            end)
+        end
+        if not d then return info end
+        far = math.max(far, d)
     end
+    if #mates > 0 then info.dist = far end
     return info
 end
 
@@ -923,42 +1182,67 @@ end
 -- consignes d'equipe pour l'etape affichee (nil sans soiree en cours)
 local function StepHints(s)
     if not TeamOn() or not s or not s.id then return nil end
-    local p, o = peers[sess.peer], sess.peer
-    if not p then return nil end
     local ids = {}
     for _, id in ipairs(Core.Ids(s)) do if type(id) == "number" then ids[#ids + 1] = id end end
     if #ids == 0 then return nil end
-    local done, inlog, fin = true, false, true
-    for _, id in ipairs(ids) do
-        if not p.done[id] then done = false end
-        if p.log[id] ~= nil then inlog = true; if not p.log[id] then fin = false end end
+    -- une consigne par situation, avec les noms des coequipiers concernes (2 lignes au plus)
+    local mates = Mates()
+    local byKey, order = {}, {}
+    for _, o in ipairs(mates) do
+        local p = peers[o]
+        if p then
+            local done, inlog, fin = true, false, true
+            for _, id in ipairs(ids) do
+                if not p.done[id] then done = false end
+                if p.log[id] ~= nil then inlog = true; if not p.log[id] then fin = false end end
+            end
+            local key
+            if s.t == "accept" then key = done and "teamHAcceptDone" or (inlog and "teamHAcceptHas" or "teamHAcceptBoth")
+            elseif s.t == "do" then key = done and "teamHDoDone" or (inlog and "teamHDoBoth" or "teamHDoShare")
+            elseif s.t == "turnin" then key = (inlog and not fin) and "teamHWait" or (inlog and "teamHTurninBoth" or nil) end
+            if key then
+                if not byKey[key] then byKey[key] = {}; order[#order + 1] = key end
+                table.insert(byKey[key], o)
+            end
+        end
     end
-    local key
-    if s.t == "accept" then key = done and "teamHAcceptDone" or (inlog and "teamHAcceptHas" or "teamHAcceptBoth")
-    elseif s.t == "do" then key = done and "teamHDoDone" or (inlog and "teamHDoBoth" or "teamHDoShare")
-    elseif s.t == "turnin" then key = (inlog and not fin) and "teamHWait" or (inlog and "teamHTurninBoth" or nil) end
-    if not key then return nil end
-    return "|cffd6b866" .. Core.T("teamHLbl") .. "|r  " .. Core.T(key, o)
+    if #order == 0 then return nil end
+    local out = {}
+    for i = 1, math.min(2, #order) do
+        local key, names = order[i], byKey[order[i]]
+        local k = (#names > 1) and (key .. "N") or key
+        if key == "teamHAcceptBoth" or key == "teamHTurninBoth" then
+            -- « tous les deux » (a deux), « tous ensemble » (tout le monde, a 3 ou plus), sinon « avec Paul et Lea »
+            if #names < #mates then k = (key == "teamHAcceptBoth") and "teamHAcceptWith" or "teamHTurninWith"
+            elseif #mates > 1 then k = key .. "N" else k = key end
+        end
+        out[#out + 1] = "|cffd6b866" .. Core.T("teamHLbl") .. "|r  " .. Core.T(k, NameList(names))
+    end
+    return table.concat(out, "\n")
 end
 
 -- quetes du coequipier dans cette zone qu'il n'a pas finies et que tu ne fais pas (deja faite ou pas prise)
 local function HelpBlock()
-    if not TeamOn() then return nil end
-    local p = peers[sess.peer]
-    if not p or not State.DB then return nil end
+    if not TeamOn() or not State.DB then return nil end
     local inGuide = {}
     for _, id in ipairs(GuideQuests(State.DB.guide or "")) do inGuide[id] = true end
-    local lines = {}
-    for id, fin in pairs(p.log) do
-        if not fin and inGuide[id] and Core.logById[id] == nil then
-            local ok, r = pcall(Core.Rendue, id)
-            lines[#lines + 1] = QTitle(id) .. "  |cff8c7f62" .. Core.T((ok and r) and "teamHelpDone" or "teamHelpNot") .. "|r"
-            if #lines >= 4 then break end
+    local mates = Mates()
+    local lines, seen, who = {}, {}, {}
+    for _, o in ipairs(mates) do
+        local p = peers[o]
+        for id, fin in pairs(p and p.log or {}) do
+            if not fin and inGuide[id] and Core.logById[id] == nil and not seen[id] and #lines < 4 then
+                seen[id] = true
+                if not who[o] then who[o] = true end
+                local ok, r = pcall(Core.Rendue, id)
+                lines[#lines + 1] = QTitle(id) .. ((#mates > 1) and ("  |cff9cc7a8" .. o .. "|r") or "")
+                    .. "  |cff8c7f62" .. Core.T((ok and r) and "teamHelpDone" or "teamHelpNot") .. "|r"
+            end
         end
     end
     if #lines == 0 then return nil end
     table.sort(lines)
-    return Near.ListBlock(Core.T("teamHelpHdr", sess.peer), lines, "9cc7a8")
+    return Near.ListBlock(Core.T("teamHelpHdr", NameList(SortedKeys(who))), lines, "9cc7a8")
 end
 
 local function Init()
@@ -966,7 +1250,7 @@ local function Init()
     -- coequipiers deja connus (memoire) : repris tels quels, montres seulement s'ils sont dans le groupe
     if State.DB and type(State.DB.team) == "table" then
         for name, p in pairs(State.DB.team) do
-            if type(p) == "table" then p.done = p.done or {}; p.log = p.log or {}; p.fake = nil; peers[name] = p end
+            if type(p) == "table" then p.done = p.done or {}; p.log = p.log or {}; p.fake, p.live, p.refuser = nil, nil, nil; peers[name] = p end
         end
     end
     pcall(Team.Start)
