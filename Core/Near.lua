@@ -601,6 +601,10 @@ local WALLED = { [1454] = true, [1456] = true, [1458] = true }
 local gateFly = { key = nil, t = 0, fly = false }
 function CityGatePoint(s, me)
     if not (s and s.m and s.x) then return nil end
+    -- v1.56 : objectif sur un autre continent : la ville se quitte vers le zeppelin / bateau, pas vers l'objectif
+    -- (avant : Thunder Bluff -> Westfall = l'ascenseur, sans proposer le vol vers la tour d'Orgrimmar)
+    local tr = Route.TransportFor(s)
+    if tr then s = { m = tr.from[1], x = tr.from[2], y = tr.from[3] } end
     local zMe, zTo = Route.ZoneOf(me[4]), Route.ZoneOf(s.m)
     if not (zMe and zTo) or zMe == zTo then return nil end
     local city = WALLED[zTo] and zTo or (WALLED[zMe] and zMe) or nil
@@ -643,6 +647,33 @@ function CityGatePoint(s, me)
             end
         end
         return { m = best.m, x = best.x, y = best.y, name = Est.MAPNAME[city] or "", kind = "gate" }
+    end
+    -- v1.55 : dehors, aucune porte entre ta zone et la ville (ex. Barrens -> Thunder Bluff, Silverpine -> Undercity) :
+    -- d'abord le passage vers la zone voisine qui a une porte sur la ville (Mulgore), le plus court au total.
+    -- Avant : la fleche visait l'objectif en ligne droite a travers les montagnes.
+    if not best and city ~= zMe then
+        local gates, hop, ht = Core.D.GATES or {}, nil, nil
+        for _, g in ipairs(gates) do
+            local mid = (g.z[1] == city and g.z[2]) or (g.z[2] == city and g.z[1]) or nil
+            local wg = mid and Route.WP(g.m, g.x, g.y)
+            if wg and wg[3] == me[3] then
+                for _, h in ipairs(gates) do
+                    if (h.z[1] == zMe and h.z[2] == mid) or (h.z[2] == zMe and h.z[1] == mid) then
+                        local wh = Route.WP(h.m, h.x, h.y)
+                        if wh and wh[3] == me[3] then
+                            local t = Route.Dist(me[1], me[2], wh[1], wh[2]) + Route.Dist(wh[1], wh[2], wg[1], wg[2])
+                            if not ht or t < ht then hop, ht = h, t end
+                        end
+                    end
+                end
+            end
+        end
+        if hop then
+            local w = Route.WP(hop.m, hop.x, hop.y)
+            if Route.Dist(me[1], me[2], w[1], w[2]) > 12 then
+                return { m = hop.m, x = hop.x, y = hop.y, name = Est.MAPNAME[city] or "", kind = "gate" }
+            end
+        end
     end
 end
 
@@ -745,6 +776,9 @@ function Near.StepPoint(s)
         local g = s.t == "do" and Route.WP(s.m, s.x, s.y)
         if not g or Route.Dist(me[1], me[2], g[1], g[2]) > 150 then return lp end
     end
+    -- v1.56 : objectif dans une autre zone, loin de tout trajet pre-calcule : la porte entre les zones (col, pont)
+    local zg = Legs.GatePoint and Legs.GatePoint(s, me)
+    if zg then return zg end
     return objPoint(s, me) or bossPoint(s, me) or MobZonePoint(s, me) or DungeonDoorPoint(s)
 end
 -- v1.45 : etape de l'interieur du donjon (sans position) alors que tu es dehors, donjon pas quitte

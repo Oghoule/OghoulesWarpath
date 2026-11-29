@@ -3,7 +3,7 @@
 ## Notes: Horde leveling guide for WoW Forever: quests, routes, flights, dungeons. English / French.
 ## Notes-frFR: Guide de leveling Horde pour WoW Forever : quetes, itineraires, vols, donjons. Francais / anglais.
 ## Author: Oghoule
-## Version: 1.55
+## Version: 1.56
 ## IconTexture: Interface\AddOns\OghoulesWarpath\Media\Warpath64
 ## Category: Quests
 ## X-License: GPL-3.0
@@ -32,6 +32,7 @@ Data\Passages.lua
 Data\FarmSpots.lua
 Data\CavesData.lua
 Data\Legs.lua
+Data\ZoneGates.lua
 Core\Core.lua
 Core\Route.lua
 Core\Near.lua

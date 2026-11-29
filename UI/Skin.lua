@@ -641,8 +641,11 @@ function Skin.RefreshInner(forceWP)
             or (Route.PrereqDetour and Route.PrereqDetour(s))) or nil
         local g = det and { t = (det.pick and not det.turn) and "accept" or (det.done and "turnin" or "do"), id = det.id, m = det.m, x = det.x, y = det.y,
                             zone = Est.MAPNAME[det.m] or s.zone, quest = det.name } or s
+        -- v1.56 : le transport (zeppelin, bateau) se choisit d'apres l'objectif, pas d'apres un point de passage
+        -- (avant : la porte de Thunder Bluff, sur ton continent, cachait le zeppelin pour Westfall)
+        local dest = g
         -- grotte (entree/sortie) ou objet au sol le plus proche : la fleche vise ce point
-        local sp = (not State.peek and (not det or State.DB.errand or State.DB.qm) and Near.StepPoint) and Near.StepPoint(s) or nil
+        local sp =(not State.peek and (not det or State.DB.errand or State.DB.qm) and Near.StepPoint) and Near.StepPoint(s) or nil
         if sp then g = { t = s.t, id = s.id, m = sp.m, x = sp.x, y = sp.y, zone = sp.name or s.zone, quest = s.quest } end
         -- v1.51 : entraineur ou quete de donjon en passant : memes points de passage que le guide (porte de ville,
         -- grotte ou quartier de ville, tunnel, entree de grotte), calcules en direct vers le PNJ
@@ -659,14 +662,16 @@ function Skin.RefreshInner(forceWP)
             if cave then Core.f.caveBtn.label:SetText("|cff8c7f62" .. Core.T("caveWrong") .. "|r") end
             Core.f.caveBtn:SetShown(cave and true or false)
         end
-        local tr = (not State.peek) and Route.TransportFor(g) or nil
+        local tr = (not State.peek) and Route.TransportFor(dest) or nil
         -- vol conseille pour la prochaine etape du trajet (vers le transport, ou vers l'objectif)
         local fl
         local prevFl = State.flightPlan
         State.flightPlan = nil
         if not State.peek and State.DB.useFlights ~= false and not (UnitOnTaxi and UnitOnTaxi("player")) then
             local here = Route.PlayerWP()
-            local leg = tr and Route.WP(tr.from[1], tr.from[2], tr.from[3]) or (g.m and g.x and Route.WP(g.m, g.x, g.y))
+            -- v1.56 : porte entre zones : le vol se juge vers l'objectif, pas vers la porte
+            local aim = (sp and sp.kind == "zgate") and dest or g
+            local leg = tr and Route.WP(tr.from[1], tr.from[2], tr.from[3]) or (aim.m and aim.x and Route.WP(aim.m, aim.x, aim.y))
             if here and leg then
                 -- le vol deja conseille n'est garde que pour la meme destination (v1.45)
                 local legKey = math.floor(leg[1]) .. ":" .. math.floor(leg[2])
@@ -911,14 +916,20 @@ function Skin.RefreshInner(forceWP)
             legs[#legs + 1] = { name = fl.from.name, mode = Core.T("modeWalk"), m = fl.from.m, x = fl.from.x, y = fl.from.y }
             legs[#legs + 1] = { name = fl.to.name, mode = Core.T("modeFly"), m = fl.to.m, x = fl.to.x, y = fl.to.y }
         end
+        -- v1.56 : sans vol, on sort d'abord de la ville fermee (porte, ascenseur) avant d'aller au transport
+        if tr and not fl and sp and sp.kind == "gate" then
+            legs[#legs + 1] = { name = sp.name ~= "" and sp.name or Core.T("arrival"), mode = Core.T("modeWalk"), m = sp.m, x = sp.x, y = sp.y }
+        end
         if tr and #legs < 3 then
             local wh = Core.T(tr.where)
             legs[#legs + 1] = { name = wh:sub(1, 1):upper() .. wh:sub(2), mode = (#legs == 0) and Core.T("modeWalk") or Core.T("modeWalk"),
                                 m = tr.from[1], x = tr.from[2], y = tr.from[3] }
             if #legs < 3 then legs[#legs + 1] = { name = tr.dest, mode = Core.T(tr.kind == "boat" and "modeBoat" or "modeZep") } end
         end
-        if g.x and g.y and #legs < 3 and #legs > 0 then
-            legs[#legs + 1] = { name = g.zone or Core.T("arrival"), mode = Core.T("modeWalk"), m = g.m, x = g.x, y = g.y }
+        -- arrivee : l'objectif lui-meme apres un transport (pas un point de passage de ce continent-ci)
+        local arr = tr and dest or g
+        if arr.x and arr.y and #legs < 3 and #legs > 0 then
+            legs[#legs + 1] = { name = arr.zone or Core.T("arrival"), mode = Core.T("modeWalk"), m = arr.m, x = arr.x, y = arr.y }
         end
         SetRoute(legs)
         local first = legs[1] or (g.x and g.y and { name = g.zone, m = g.m, x = g.x, y = g.y }) or nil
@@ -936,6 +947,7 @@ function Skin.RefreshInner(forceWP)
             if sp and sp.kind == "farm" then nm, extra = sp.name, Core.T("farmSub", sp.lmin, sp.lmax, sp.n)
             elseif sp and sp.kind == "pass" then extra = Core.T("tunnelVia")
             elseif sp and sp.kind == "gate" then extra = Core.T("gateVia")
+            elseif sp and sp.kind == "zgate" then extra = Core.T("zgateVia")
             elseif sp and sp.kind == "citycave" then nm, extra = sp.name or nm, Core.T("caveEnter")
             elseif sp and sp.kind == "errand" then nm, extra = sp.name or nm, Core.T("errandSub")
             elseif sp and sp.kind == "boss" then nm = sp.name or nm   -- v1.49 : le chef de l'etape

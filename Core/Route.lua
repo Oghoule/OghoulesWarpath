@@ -179,11 +179,42 @@ function Dist(ax, ay, bx, by)
 end
 
 -- Renvoie le transport a prendre pour atteindre l'etape s, ou nil si tu es deja sur le bon continent.
+-- v1.56 (retour de l'auteur : Thunder Bluff -> Loch Modan proposait le bateau de Tanaris, avec un vol vers Camp
+-- Taurajo puis toute la marche jusqu'au quai) : cout reel de chaque cote (vol ou marche par les passages,
+-- Route.TravelCost, avec tes vols connus) + la traversee. Avant : deux lignes droites, sans les vols.
+-- Resultat garde 10 s tant que tu restes a 100 m pres (appele a chaque mise a jour de la fenetre et de la fleche).
+local trCache = { key = nil, t = 0, best = nil }
+local function transportByCost(s, here, there)
+    local a, b = Route.PlayerWP(), Route.WP(s.m, s.x, s.y)
+    if not (a and b) then return nil end
+    local known = (State.DB and State.DB.useFlights ~= false) and Route.KnownFlights() or {}
+    local now = GetTime and GetTime() or 0
+    local key = s.m .. ":" .. s.x .. ":" .. s.y .. ":" .. math.floor(a[1] / 100) .. ":" .. math.floor(a[2] / 100) .. ":" .. #known
+    if not WARPATH_TEST and trCache.key == key and now - trCache.t < 10 then return trCache.best end
+    local best, bestCost
+    for _, tr in ipairs(TRANSPORTS) do
+        if Continent(tr.from[1]) == here and Continent(tr.to[1]) == there then
+            local f1, t1 = Route.WP(tr.from[1], tr.from[2], tr.from[3]), Route.WP(tr.to[1], tr.to[2], tr.to[3])
+            local c1 = f1 and Route.TravelCost(a, f1, known)
+            local c2 = t1 and Route.TravelCost(t1, b, known)
+            if c1 and c2 then
+                local cost = c1 + c2 + (tr.kind == "boat" and 400 or 0)
+                if not bestCost or cost < bestCost then best, bestCost = tr, cost end
+            end
+        end
+    end
+    trCache.key, trCache.t, trCache.best = key, now, best
+    return best
+end
+
 function Route.TransportFor(s)
     if not (s and s.m and s.x) then return nil end
     local pm, px, py = Route.PlayerPos()
     local here, there = Continent(pm), Continent(s.m)
     if not here or not there or here == there then return nil end
+    local byCost = transportByCost(s, here, there)
+    if byCost then return byCost end
+    -- sans positions monde (chargement, carte inconnue) : l'ancien calcul, puis l'ordre de la liste
     local pwx, pwy
     if px then pwx, pwy = WorldPos(pm, px, py) end
     local twx, twy = WorldPos(s.m, s.x, s.y)

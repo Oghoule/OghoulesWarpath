@@ -9,6 +9,7 @@ local ADDON, ns = ...
 local State = ns.State
 local Core = ns.Mod.Core -- v1.50 : module
 local Route = ns.Mod.Route -- v1.50 : module
+local Est = ns.Mod.Est -- v1.56 : noms des zones (portes entre zones)
 -- v1.50 : module ns.Mod.Legs (publie en fin de fichier pour les autres fichiers)
 local LegPoint, LegPath
 
@@ -101,9 +102,120 @@ function LegPath(t)
     return L.pts, L.k, L.c
 end
 
+-- v1.56 (demande de l'auteur) : portes entre zones. Les trajets ci-dessus partent de l'etape precedente du guide :
+-- parti d'ailleurs (quete speciale, detour), tu en es loin et la fleche allait tout droit, dans la montagne.
+-- Objectif dans une autre zone que toi : la fleche vise la porte (col, pont, entree de vallee) du chemin le plus
+-- court, de zone en zone. Portes : Data/ZoneGates.lua (generees par tools/gps/portes.lua avec les cartes de
+-- marche de SPF) + celles de Data.lua (D.GATES). Les villes fermees restent a Near.CityGatePoint.
+-- Un vol plus rapide : pas de porte, la fleche et le conseil de vol visent l'objectif (comme CityGatePoint).
+local GATE_PASSED = 25 -- yards : porte atteinte, on vise la suivante (ou l'objectif)
+local WALLED = { [1454] = true, [1456] = true, [1458] = true } -- Orgrimmar, Thunder Bluff, Undercity
+local gateList                       -- { {monde x, monde y, continent, z1 =, z2 =, c = cout, m =, x =, y =}, ... }
+local plan = {}                      -- dernier calcul : cout de chaque porte jusqu'a l'objectif, et la porte suivante
+local gateFly = { key = nil, t = 0, fly = false }
+
+local function gateNodes()
+    if gateList then return gateList end
+    local list = {}
+    local function add(z1, z2, cost, m, x, y)
+        if not (z1 and z2 and m and x and y) or z1 == z2 or WALLED[z1] or WALLED[z2] then return end
+        local w = Route.WP(m, x, y)
+        if w then list[#list + 1] = { w[1], w[2], w[3], z1 = z1, z2 = z2, c = cost or 0, m = m, x = x, y = y } end
+    end
+    for _, g in ipairs(ns.ZoneGates or {}) do add(g[1], g[2], 0, g[3], g[4], g[5]) end
+    for _, g in ipairs(Core.D and Core.D.GATES or {}) do add(g.z and g.z[1], g.z and g.z[2], g.cost, g.m, g.x, g.y) end
+    -- liste vide (cartes pas encore pretes) : on reessaiera
+    if #list > 0 then gateList = list end
+    return list
+end
+
+-- cout de chaque porte jusqu'a l'objectif g (zone gz), de porte en porte (Dijkstra a l'envers), et la porte
+-- suivante (0 = l'objectif). Recalcule seulement quand l'objectif change.
+local function planFor(gz, g)
+    local nodes = gateNodes()
+    local key = gz .. ":" .. g[1] .. ":" .. g[2] .. ":" .. #nodes
+    if plan.key == key then return plan end
+    local D, nxt, done = {}, {}, {}
+    for k, n in ipairs(nodes) do
+        if n[3] == g[3] and (n.z1 == gz or n.z2 == gz) then D[k] = Route.Dist(n[1], n[2], g[1], g[2]) + n.c; nxt[k] = 0 end
+    end
+    while true do
+        local u, du
+        for k, v in pairs(D) do if not done[k] and (not du or v < du) then u, du = k, v end end
+        if not u then break end
+        done[u] = true
+        local a = nodes[u]
+        for k, h in ipairs(nodes) do
+            if not done[k] and h[3] == g[3] and (h.z1 == a.z1 or h.z1 == a.z2 or h.z2 == a.z1 or h.z2 == a.z2) then
+                local c = du + Route.Dist(h[1], h[2], a[1], a[2]) + h.c
+                if not D[k] or c < D[k] then D[k] = c; nxt[k] = u end
+            end
+        end
+    end
+    plan = { key = key, D = D, nxt = nxt, nodes = nodes }
+    return plan
+end
+
+-- un vol fait-il gagner du temps vers l'objectif ? (resultat garde 5 s, tant que tu restes a 30 m pres)
+local function flightBetter(s, me, g)
+    if not (State.DB.useFlights ~= false and Route.BestFlight and Route.KnownFlights) or (UnitOnTaxi and UnitOnTaxi("player")) then return false end
+    local now = GetTime and GetTime() or 0
+    local key = s.m .. ":" .. s.x .. ":" .. s.y .. ":" .. math.floor(me[1] / 30) .. ":" .. math.floor(me[2] / 30)
+    if not (gateFly.key == key and now - gateFly.t < 5) then
+        local ok, fl = pcall(Route.BestFlight, me, g, Route.KnownFlights())
+        gateFly.key, gateFly.t, gateFly.fly = key, now, (ok and fl) and true or false
+    end
+    return gateFly.fly
+end
+
+-- la porte a viser pour l'etape s, ou nil (meme zone, autre continent, vol plus rapide, pas de porte connue)
+local function GatePoint(s, me)
+    if not (State.DB and State.DB.legs ~= false and me and s and s.m and s.x and Route.ZoneOf) then return nil end
+    local g = Route.WP(s.m, s.x, s.y)
+    if not (g and g[3] == me[3]) then return nil end
+    local zMe, zTo = Route.ZoneOf(me[4]), Route.ZoneOf(s.m)
+    if not (zMe and zTo) or zMe == zTo or WALLED[zMe] or WALLED[zTo] then return nil end
+    if flightBetter(s, me, g) then return nil end
+    local P = planFor(zTo, g)
+    local best, bc
+    for k, n in ipairs(P.nodes) do
+        if P.D[k] and (n.z1 == zMe or n.z2 == zMe) then
+            local c = Route.Dist(me[1], me[2], n[1], n[2]) + P.D[k]
+            if not bc or c < bc then best, bc = k, c end
+        end
+    end
+    if not best then return nil end
+    -- porte atteinte (tu es dessus, la zone n'a pas encore change) : la suivante
+    local guard = 0
+    while best ~= 0 and guard < 10 and Route.Dist(me[1], me[2], P.nodes[best][1], P.nodes[best][2]) <= GATE_PASSED do
+        best, guard = P.nxt[best], guard + 1
+    end
+    if not best or best == 0 then return nil end -- plus de porte avant l'objectif : la fleche normale suffit
+    -- chemin dessine sur les cartes : les portes, puis l'objectif
+    local pts, k = {}, best
+    while k and k ~= 0 and #pts < 12 do
+        local n = P.nodes[k]
+        pts[#pts + 1] = { n[1], n[2], n.m, n.x, n.y }
+        k = P.nxt[k]
+    end
+    pts[#pts + 1] = { g[1], g[2], s.m, s.x, s.y }
+    local n = P.nodes[best]
+    lastLeg = { pts = pts, k = 1, c = me[3], m = n.m, x = n.x, y = n.y }
+    local into = (n.z1 == zMe and n.z2) or (n.z2 == zMe and n.z1) or zTo
+    -- nom de la zone dans la langue du jeu (Est.MAPNAME ne connait que quelques zones)
+    local name
+    if C_Map and C_Map.GetMapInfo then
+        local okI, info = pcall(C_Map.GetMapInfo, into)
+        if okI and info and info.name and info.name ~= "" then name = info.name end
+    end
+    name = name or (Est.MAPNAME and Est.MAPNAME[into])
+    return { m = n.m, x = n.x, y = n.y, name = name and Core.T("zgateTo", name) or Core.T("legVia"), kind = "zgate" }
+end
+
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Legs)
 do
     local M = ns.Mod.Legs
     M.LegPoint = LegPoint
     M.LegPath = LegPath
+    M.GatePoint = GatePoint
 end
