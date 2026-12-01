@@ -7,11 +7,13 @@ local Route = ns.Mod.Route -- v1.50 : module
 local Perf = ns.Mod.Perf -- v1.50 : module
 local Skin = ns.Mod.Skin -- v1.50 : module
 local Legs = ns.Mod.Legs -- v1.52 : chemin du GPS sur les cartes
+local Comfort = ns.Mod.Comfort -- v1.57 : temps de vol sous la fleche (FlightLeft)
 
 -- La fleche tourne vers la prochaine position du trajet (arrowTarget ; v1.53 : reste sur l'etape actuelle pendant un apercu) a partir de ta position et de ton
 -- orientation. Hors instance seulement : en donjon et en raid, le jeu ne donne plus ces informations.
 do
     local frame, tex, gem, dist, last
+    local flyLbl, flyTime, lastFly   -- v1.57 : pendant un vol, destination et temps en gros sous la distance
     local ArrowMenu   -- (defini plus bas : menu du clic droit)
 
     -- v1.47 (signale par l'auteur) : changer la taille gardait fixe le point d'ancrage de la fenetre (fleche + texte),
@@ -57,6 +59,9 @@ do
         gem:SetSize(64, 64); gem:SetPoint("TOP")
         gem:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Media\\ArrowGem")
         dist = Skin.FS(frame, 11, Skin.COL.gold, Skin.FONT, "CENTER"); dist:SetPoint("TOP", tex, "BOTTOM", 0, -2)
+        flyLbl = Skin.FS(frame, 10, Skin.COL.soft, Skin.FONT, "CENTER"); flyLbl:SetPoint("TOP", dist, "BOTTOM", 0, -6)
+        flyTime = Skin.FS(frame, 24, Skin.COL.gold, Skin.FONT, "CENTER"); flyTime:SetPoint("TOP", flyLbl, "BOTTOM", 0, -2)
+        flyLbl:Hide(); flyTime:Hide()
         -- deplacement (si la fenetre n'est pas verrouillee)
         frame:EnableMouse(true)
         frame:RegisterForDrag("LeftButton")
@@ -180,6 +185,21 @@ do
             if math.abs(ang) < ON_COURSE then gem:SetVertexColor(0.80, 0.14, 0.18) else gem:SetVertexColor(0.55, 0.55, 0.55) end
             local di = math.floor(d + 0.5)
             if di ~= lastD then lastD = di; dist:SetText(Skin.Caps(Core.T("dist", di))) end
+        end
+        -- v1.57 (demande de l'auteur : le temps de vol etait en petit dans la fenetre du guide) : en vol, destination
+        -- et temps restant en gros sous la distance (temps ecoule si la duree de ce vol n'est pas encore connue)
+        local to, t, known
+        if Comfort.FlightLeft then to, t, known = Comfort.FlightLeft() end
+        local fk = to and (to .. t .. tostring(known)) or nil
+        if fk ~= lastFly then
+            lastFly = fk
+            if to then
+                flyLbl:SetText(Skin.Caps(Core.T(known and "arrowFly" or "arrowFlyUnk", to)))
+                flyTime:SetText(t)
+                flyLbl:Show(); flyTime:Show()
+            else
+                flyLbl:Hide(); flyTime:Hide()
+            end
         end
         ApplyScale()
         frame:Show()
@@ -409,15 +429,34 @@ do
         HideBeads(mmPool, n + 1)
     end
 
+    -- v1.57 (retour de l'auteur : pointilles sur la minicarte mais pas sur la carte du monde, a Thunder Bluff) :
+    -- les perles sont placees depuis leur position monde sur la carte affichee, quelle qu'elle soit (ville, zone,
+    -- continent). Avant : seulement les bouts de trajet notes sur la carte affichee (points du trajet notes sur
+    -- Mulgore, carte ouverte sur Thunder Bluff : rien). Repere de la carte = 3 coins en position monde, garde par carte.
+    local projFor, proj = nil, nil
+    local function Proj(m)
+        if projFor ~= m then
+            projFor, proj = m, false
+            local ax, ay = Route.WorldPos(m, 0, 0)
+            local bx, by = Route.WorldPos(m, 100, 0)
+            local cx, cy = Route.WorldPos(m, 0, 100)
+            if ax and bx and cx then
+                local ux, uy, vx, vy = bx - ax, by - ay, cx - ax, cy - ay
+                local det = ux * vy - uy * vx
+                if math.abs(det) > 1e-6 then proj = { ax, ay, ux, uy, vx, vy, det, math.sqrt(ux * ux + uy * uy) } end
+            end
+        end
+        return proj
+    end
     local wmPool, wmLayer = {}, nil
     local function UpdatePathWM()
         local wm = _G.WorldMapFrame
         local child = wm and wm.ScrollContainer and wm.ScrollContainer.Child
-        local pts, k = PathFor(Skin.arrowTarget)
+        local pts, k, cont = PathFor(Skin.arrowTarget)
         local me = pts and Route.PlayerWP()
-        local pm, px, py = Route.PlayerPos()
         local shown = child and wm:IsShown() and wm.GetMapID and wm:GetMapID()
-        if not (shown and me and px and State.DB and State.DB.wp ~= false and State.DB.mapPath ~= false) then
+        local P = shown and me and cont and Route.Continent(shown) == cont and Proj(shown)
+        if not (P and State.DB and State.DB.wp ~= false and State.DB.mapPath ~= false) then
             HideBeads(wmPool, 1); wmLast[1] = nil; return
         end
         local cs = child:GetScale() or 1
@@ -427,33 +466,24 @@ do
             wmLayer = CreateFrame("Frame", nil, child)
             wmLayer:SetAllPoints(child); wmLayer:SetFrameStrata("HIGH")
         end
-        start[1], start[2], start[3], start[4], start[5] = me[1], me[2], pm, px, py
-        -- pixels par yard sur la carte affichee, mesures sur le 1er bout de trajet qui y est (sinon 25 yards)
-        local gap = 25
-        local a0 = start
-        for i = k, #pts do
-            local b0 = pts[i]
-            if a0[3] == shown and b0[3] == shown then
-                local L = Route.Dist(a0[1], a0[2], b0[1], b0[2]) or 0
-                if L > 1 then
-                    local px = math.sqrt(((b0[4] - a0[4]) / 100 * W) ^ 2 + ((b0[5] - a0[5]) / 100 * H) ^ 2) * cs
-                    if px > 0 then gap = math.max(5, BEAD_WM_PX * L / px) end
-                    break
-                end
-            end
-            a0 = b0
-        end
+        start[1], start[2] = me[1], me[2]
+        -- ecart entre perles : BEAD_WM_PX pixels a l'ecran (largeur de la carte en yards / en pixels)
+        local gap = (W > 0) and math.max(5, BEAD_WM_PX * P[8] / (W * cs)) or 25
         local n = PathBeads(start, pts, k, gap)
+        local ax, ay, ux, uy, vx, vy, det = P[1], P[2], P[3], P[4], P[5], P[6], P[7]
         local used = 0
         for i = 1, n do
             local a, b, u = bA[i], bB[i], bU[i]
-            if a[3] == shown and b[3] == shown then          -- les deux bouts sur la carte affichee
+            local dx = a[1] + (b[1] - a[1]) * u - ax
+            local dy = a[2] + (b[2] - a[2]) * u - ay
+            local mx, my = (dx * vy - dy * vx) / det, (ux * dy - uy * dx) / det
+            if mx >= 0 and mx <= 1 and my >= 0 and my <= 1 then   -- dans la carte affichee
                 used = used + 1
                 local t = Bead(wmLayer, wmPool, used)
                 local size = ((i == n) and 13 or 9) / cs
                 t:SetSize(size, size)
                 t:ClearAllPoints()
-                t:SetPoint("CENTER", child, "TOPLEFT", (a[4] + (b[4] - a[4]) * u) / 100 * W, -(a[5] + (b[5] - a[5]) * u) / 100 * H)
+                t:SetPoint("CENTER", child, "TOPLEFT", mx * W, -my * H)
                 t:SetAlpha(0.95); t:Show()
             end
         end

@@ -19,21 +19,36 @@ local Route = ns.Mod.Route -- v1.55 : duree des vols (FlyTime, LearnFlyTime, Nod
 do
 local function AutoOK(key) return State.DB and State.DB[key] ~= false and not (IsShiftKeyDown and IsShiftKeyDown()) end
 
--- quetes que le guide veut prendre bientot / rendre
+-- quetes que le guide prendra / rendra.
+-- v1.57 (regle 6, choix de l'auteur) : toute etape « Prendre » du guide actuel encore a faire compte, ou qu'elle
+-- soit (avant : seulement les 12 etapes apres l'etape affichee ; quand Near.NearPick avancait l'etape affichee
+-- vers une remise proche, les prises d'avant sortaient de la fenetre et il fallait recliquer le PNJ).
+-- Les prises ecartees par le guide (doneCache = "skip" : style de jeu, grise, prerequis manquant, laissee
+-- derriere toi) restent exclues. Remises : toute quete du guide dans le journal ; « finie » est lu en direct
+-- dans le jeu au moment de parler (IsQuestCompletable, isComplete, QuestDone), pas dans logById (en retard).
 local function GuideQuests()
     local acc, turn = {}, {}
     if not State.steps then return acc, turn end
-    local from = State.current or 1
     for i = 1, #State.steps do
         local s = State.steps[i]
         local ids = type(s.id) == "table" and s.id or { s.id }
-        if s.t == "accept" and i >= from and i <= from + 12 and State.doneCache[i] ~= "done" and State.doneCache[i] ~= "skip" then
-            for _, id in ipairs(ids) do if id then acc[id] = true end end
+        if s.t == "accept" and State.doneCache[i] == false then
+            for _, id in ipairs(ids) do
+                if id and Core.logById[id] == nil and not Core.Rendue(id) and not (State.DB.ignored and State.DB.ignored[id]) then acc[id] = true end
+            end
         elseif s.t == "turnin" then
-            for _, id in ipairs(ids) do if id and Core.logById[id] == true then turn[id] = true end end
+            for _, id in ipairs(ids) do if id and Core.logById[id] ~= nil then turn[id] = true end end
         end
     end
     return acc, turn
+end
+-- quete finie, lue dans le jeu (sinon : dernier etat connu du journal)
+local function QuestDone(id)
+    if C_QuestLog and C_QuestLog.IsComplete then
+        local ok, v = pcall(C_QuestLog.IsComplete, id)
+        if ok and v ~= nil then return v end
+    end
+    return Core.logById[id] == true
 end
 local function TitleMatch(title, set)
     for id in pairs(set) do
@@ -62,7 +77,8 @@ local function OnQuestFrame(event)
         end
     elseif event == "QUEST_GREETING" then
         for k = 1, (GetNumActiveQuests and GetNumActiveQuests() or 0) do
-            if TitleMatch(GetActiveTitle(k), turn) then ns.Trace("Gossip"); return SelectActiveQuest(k) end
+            local id = TitleMatch(GetActiveTitle(k), turn)
+            if id and QuestDone(id) then ns.Trace("Gossip"); return SelectActiveQuest(k) end
         end
         for k = 1, (GetNumAvailableQuests and GetNumAvailableQuests() or 0) do
             if TitleMatch(GetAvailableTitle(k), acc) then ns.Trace("Gossip"); return SelectAvailableQuest(k) end
@@ -120,6 +136,15 @@ local function FlightInfo()
     local el = GetTime() - flight.t0
     if known then return Core.T("infoFlight", flight.to or "?", FmtTime(known - el)) end
     return Core.T("infoFlightUnk", flight.to or "?", FmtTime(el))
+end
+-- v1.57 (demande de l'auteur : le temps de vol, en gros sous la fleche) : destination, temps (restant si la duree
+-- est connue, sinon ecoule) et si la duree est connue ; nil hors vol
+function Comfort.FlightLeft()
+    if not flight or not GetTime or not (UnitOnTaxi and UnitOnTaxi("player")) then return nil end
+    local known = Route.FlyTime(flight.fk, flight.tk)
+    local el = GetTime() - flight.t0
+    if known then return flight.to or "?", FmtTime(known - el), true end
+    return flight.to or "?", FmtTime(el), false
 end
 
 -- bouton de l'objet a utiliser pour l'etape (seulement les objets avec un effet "Utiliser")
@@ -357,13 +382,15 @@ local bagLast = -BAG_EVERY
 local function BagAura()
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
     -- le nom du bonus n'est pas connu sur Forever : nom du sort de l'objet, nom de l'objet (traduits par le jeu), ou anglais
+    -- v1.57 : vu en jeu par l'auteur (2026-11-30) : le bonus s'appelle « Well-Rested »
     local sname = C_Item and C_Item.GetItemSpell and C_Item.GetItemSpell(BAG_ITEM)
     local iname = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(BAG_ITEM)
     for i = 1, 40 do
         local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
         if not a then break end
         local n = a.name or ""
-        if (sname and n == sname) or (iname and n == iname) or n:find("Cozy", 1, true) or n:find("Sleeping Bag", 1, true) then return a end
+        if (sname and n == sname) or (iname and n == iname) or n:find("Cozy", 1, true) or n:find("Sleeping Bag", 1, true)
+            or n:find("Well-Rested", 1, true) or n:find("Well Rested", 1, true) then return a end
     end
 end
 function Comfort.BagCheck()

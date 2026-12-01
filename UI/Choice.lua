@@ -2,6 +2,7 @@
 -- Deux cartes : Bande de guerre (route "warband", donjons imbriques) / Eclaireur ("scout", classique).
 -- Ouvert une fois par personnage tant que DB.routeChosen est vide (nouveaux et anciens personnages), puis par le
 -- bouton des options ou /warpath parcours. Echap = Eclaireur (parcours par defaut), ne redemande plus.
+-- v1.57 : attend la fin de la cinematique d'intro ; un Echap dans les 2 premieres secondes ne compte pas (redemande).
 -- Survol : l'image « fx » apparait en fondu, l'autre carte s'assombrit, un halo dore pulse derriere le cadre.
 -- Images : celles de l'auteur (Media/Choix*.tga, HORS GIT : droits non publiables) si WarpathDropDB._artPerso
 -- (/warpath art), sinon le fond Horde du jeu (fichier 2139059) teinte en rouge.
@@ -23,6 +24,20 @@ local GAME_ART = 2139059                 -- interface/framegeneral/uiframehordeb
 local GOLDC = { 0.85, 0.68, 0.32 }
 
 local screen, cards, onDone
+local shownAt = 0                        -- v1.57 : heure d'ouverture (un Echap trop rapide ne compte pas)
+local QUICK = 2                          -- secondes
+local CINE_WAIT = 300                    -- attente maximale de la fin d'une cinematique (secondes)
+
+-- v1.57 : une cinematique (intro des nouveaux personnages) est-elle en cours ?
+local function InCine()
+    local ok, r = pcall(function()
+        return (InCinematic and InCinematic())
+            or (IsInCinematicScene and IsInCinematicScene())
+            or (MovieFrame and MovieFrame:IsShown())
+            or (CinematicFrame and CinematicFrame:IsShown())
+    end)
+    return ok and r and true or false
+end
 
 -- change de parcours ; tout est recalcule (rien n'est perdu). Aussi utilise par /warpath parcours.
 function SetRoute(want, quiet)
@@ -155,9 +170,10 @@ local function Build()
     local foot = Skin.FS(screen, 11, Skin.COL.soft, Skin.FONT, "CENTER")
     foot:SetPoint("TOP", screen, "CENTER", 0, -(H / 2) - 34); foot:SetText(Core.T("choiceFoot"))
     screen:SetScript("OnUpdate", Animate)
-    -- Echap ferme : Eclaireur garde (parcours par defaut), on ne redemande plus
+    -- Echap ferme : Eclaireur garde (parcours par defaut), on ne redemande plus ;
+    -- v1.57 : sauf fermeture dans les 2 premieres secondes (Echap pour passer une cinematique) : redemande plus tard
     screen:SetScript("OnHide", function()
-        if State.DB and not State.DB.routeChosen then SetRoute("scout", true) end
+        if State.DB and not State.DB.routeChosen and GetTime() - shownAt >= QUICK then SetRoute("scout", true) end
         local f = onDone; onDone = nil
         if f then pcall(f) end
     end)
@@ -170,6 +186,7 @@ function ShowChoice(done)
     if InCombatLockdown and InCombatLockdown() then if done then pcall(done) end; return end
     if not screen then Build() end
     onDone = done
+    shownAt = GetTime()
     for _, c in ipairs(cards) do
         c.chosen = nil; c.want = 0; c.dim = 0; c.hot = 0; c.dimA = 0
         SetArt(c); Grow(c, 0)
@@ -179,8 +196,22 @@ function ShowChoice(done)
 end
 
 -- une fois par personnage, tant qu'aucun parcours n'a ete choisi ; sinon done() tout de suite
+-- v1.57 : attend d'abord la fin d'une cinematique (verifie chaque seconde, 5 minutes au plus), puis 1 s de plus
 function MaybeShowChoice(done)
-    if State.DB and not State.DB.routeChosen then ShowChoice(done) elseif done then done() end
+    if not (State.DB and not State.DB.routeChosen) then if done then done() end; return end
+    local waited, settle = 0, false
+    local function try()
+        if InCine() and waited < CINE_WAIT and C_Timer and C_Timer.After then
+            waited = waited + 1; settle = true
+            C_Timer.After(1, try)
+        elseif settle and waited < CINE_WAIT and C_Timer and C_Timer.After then
+            settle = false
+            C_Timer.After(1, try)
+        else
+            ShowChoice(done)
+        end
+    end
+    try()
 end
 
 -- v1.52 : ce que ce fichier offre aux autres (ns.Mod.Choice)

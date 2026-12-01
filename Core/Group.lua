@@ -338,6 +338,10 @@ local function RestoreBack()
     end
 end
 
+-- v1.57 (retour de l'auteur : « apres un reload, ca me sort du mode equipe ») : juste apres un /reload, le jeu peut ne
+-- pas encore connaitre le groupe (aucun membre, ou noms « Inconnu ») ; on reessaie toutes les 2 s, 5 fois au plus,
+-- avant de conclure que les coequipiers sont partis
+local resumeTries, RESUME_MAX = 0, 5
 -- composition du groupe : un nouveau membre -> envoi complet (il en fait autant de son cote)
 function OnRoster(login)
     local now, fresh, unknown = {}, false, false
@@ -379,6 +383,7 @@ function OnRoster(login)
         local ts, mates = State.DB.teamSess, {}
         for _, n in ipairs(ts.mates or { ts.peer }) do if now[n] then mates[n] = true; asked[n] = true end end
         if next(mates) then
+            resumeTries = 0
             sess = { state = "active", yes = {}, prop = {}, no = {}, mates = mates, key = ts.key, chooser = ts.chooser,
                      plan = ts.plan, planMin = ts.planMin, idx = ts.idx, t0 = GetTime and GetTime() or 0 }
             if sess.chooser ~= MyName() and not mates[sess.chooser or ""] then
@@ -390,7 +395,10 @@ function OnRoster(login)
             if not sess.key then
                 if sess.chooser == MyName() then ChoiceLater() else Redraw() end
             end
-        else RestoreBack() end
+        elseif (n <= 1 or unknown) and resumeTries < RESUME_MAX then
+            resumeTries = resumeTries + 1
+            After(2, function() if not sess then OnRoster(true) end end)
+        else resumeTries = 0; RestoreBack() end
     end
     if (fresh or login) and next(now) then After(1 + math.random() * 2, function() SendFull(login and true or false) end) end
     if not next(now) then lastLog = nil end

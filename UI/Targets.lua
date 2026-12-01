@@ -215,7 +215,7 @@ do
             end
         end
         local k = 1
-        while #L < MAX do
+        while #L < MAX and k <= 2 do   -- v1.57 : 2 cibles par objectif au plus (les plus presentes, triees par est.py)
             local any = false
             for _, g in ipairs(groups) do
                 local c = g[k]

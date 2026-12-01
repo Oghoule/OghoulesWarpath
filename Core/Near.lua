@@ -968,9 +968,11 @@ function DungeonPickup(s)
     if not pickList then buildPickList() end
     local nLog = 0
     for _ in pairs(Core.logById) do nLog = nLog + 1 end
+    -- v1.57 (retour de l'auteur, Hidden Enemies a Orgrimmar en troll) : seulement les etapes qui te concernent ; avant,
+    -- une etape reservee a une autre race (RFC des taurens en Bande de guerre) empechait toute proposition
     local here = {}
     for _, t in ipairs(State.steps) do
-        if t.id then for _, id in ipairs(Core.Ids(t)) do here[id] = true end end
+        if t.id and Core.Applies(t) then for _, id in ipairs(Core.Ids(t)) do here[id] = true end end
     end
     local skip = State.DB.dgPickSkip or {}
     local pl = plannedSet()
