@@ -139,7 +139,7 @@ CHAIN, MAXLVL, DUNGEONS, IS_DUNGEON = Core.D.CHAIN, Core.D.MAXLVL, Core.D.DUNGEO
 IS_DUNGEON_SET = IS_DUNGEON
 
 ICON = ns.MEDIA .. "Warpath64"
-VERSION = "1.58"
+VERSION = "1.59"
 MINLVL, MAIN_ORDER = Core.D.MINLVL, Core.D.MAIN_ORDER
 -- v1.41 (audit) : coche de l'addon (case cochee doree, comme les objectifs) au lieu de la coche verte du jeu
 CHECK = "|T" .. ns.MEDIA .. "BoxDone:12:12|t"
@@ -680,7 +680,12 @@ function Core.Compute()
             if s.optional and (s.t == "accept" or s.t == "turnin") then
                 while j <= n and (State.steps[j].t == "accept" or State.steps[j].t == "turnin") do j = NextApplicable(j) end
             end
-            if j <= n and State.doneCache[j] then State.doneCache[i] = "skip" end
+            -- 2026-12-02 : un palier de niveau ne saute que si l'etape suivante est vraiment faite. Sous le
+            -- niveau, la prise qui le suit est justement sautee (« skip », niveau requis pas atteint) : le palier
+            -- sautait alors toujours et ne s'affichait jamais.
+            if j <= n and State.doneCache[j] and (s.t ~= "level" or State.doneCache[j] == "done") then
+                State.doneCache[i] = "skip"
+            end
         end
     end
     State.current = n + 1

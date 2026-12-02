@@ -351,6 +351,8 @@ end
 local NEWS = {
     { v = "1.58", fr = "Warpath et Highroad installés ensemble : la version de l'autre camp dort maintenant pour de bon. Avant, une partie continuait en cachette (ex. « Victoire ! » écrit deux fois après un joueur tué, et la cinématique de niveau risquait de s'afficher deux fois).",
       en = "Warpath and Highroad installed together: the other faction's version now truly sleeps. Before, part of it kept running in the background (e.g. \"Victory!\" written twice after a player kill, and the level-up cinematic could show twice)." },
+    { v = "1.59", fr = "Étapes « Monte au niveau X » : elles s'affichent de nouveau quand tu es sous ce niveau. Avant, le guide les sautait et passait à la suite, et la quête qui demandait ce niveau était repoussée à plus tard.",
+      en = "\"Reach level X\" steps: they show again when you are below that level. Before, the guide skipped them and moved on, and the quest needing that level was put off until later." },
     { v = "1.58", fr = "Fin d'une zone choisie à la main : le guide passe à la zone suivante (avant : rien ne se passait après le OK de la dernière étape).",
       en = "End of a zone you picked yourself: the guide moves on to the next zone (before: nothing happened after the last step's OK)." },
     { v = "1.58", fr = "Thousand Needles : à la fin de la zone, un détour par Gadgetzan (Tanaris), juste au sud de la piste, pour prendre son point de vol, utile plus tard.",

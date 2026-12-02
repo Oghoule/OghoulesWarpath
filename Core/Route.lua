@@ -12,6 +12,7 @@ local ZoneOf, band, optCache
 -- v1.50 : noms propres a ce fichier (sortis de DECL, Core.lua)
 local BlizzArrowShown, CONT_FALLBACK, CanFly, EK, FLY_FACTOR, FLY_OVERHEAD, GateNodes, KALIMDOR, RIDE, UNKNOWN
 local WIND, gateKey, gateNodes, lastSample, walkCache
+local ISLANDS, SpotZone, islandWP
 local FLY_TIME, FLY_TALK, FLY_RUN, FlyTime, NodeKey
 
 ------------------------------------------------------------------
@@ -403,6 +404,29 @@ function ZoneOf(m)
     return m
 end
 
+-- v1.58 (Highroad, Feathermoon) : ile sans passage a pied (D.ISLANDS : carte, centre et rayon en % de la carte).
+-- Pour la marche, un point de l'ile est une zone a part, reliee au reste seulement par son bateau (TRANSPORTS,
+-- meme carte des deux cotes). Aucune ile pour la Horde : SpotZone = ZoneOf.
+ISLANDS = Core.D.ISLANDS or {}
+islandWP = nil
+function SpotZone(w)
+    if #ISLANDS > 0 and w then
+        local list = islandWP
+        if not list then
+            list = {}
+            for _, isl in ipairs(ISLANDS) do
+                local c, e = Route.WP(isl.m, isl.x, isl.y), Route.WP(isl.m, isl.x + isl.r, isl.y)
+                if c and e then list[#list + 1] = { c[1], c[2], c[3], Dist(c[1], c[2], e[1], e[2]), isl.key } end
+            end
+            if #list == #ISLANDS then islandWP = list end   -- positions monde pas pretes (chargement) : on reessaiera
+        end
+        for _, i in ipairs(list) do
+            if w[3] == i[3] and Dist(w[1], w[2], i[1], i[2]) <= i[4] then return i[5] end
+        end
+    end
+    return ZoneOf(w and w[4])
+end
+
 gateNodes, gateKey = nil, nil
 walkCache = {}
 function GateNodes()
@@ -423,7 +447,7 @@ function GateNodes()
         local f, t = Route.WP(tr.from[1], tr.from[2], tr.from[3]), Route.WP(tr.to[1], tr.to[2], tr.to[3])
         if f and t and f[3] == t[3] then
             local half = math.max(0, (tr.cost or RIDE) - Dist(f[1], f[2], t[1], t[2]) * WIND) / 2
-            local zf, zt, link = ZoneOf(tr.from[1]), ZoneOf(tr.to[1]), "tr" .. k
+            local zf, zt, link = SpotZone(f), SpotZone(t), "tr" .. k   -- v1.58 : quai sur une ile = zone de l'ile
             if zf ~= zt then
                 list[#list + 1] = { f[1], f[2], f[3], z1 = zf, z2 = link, c = half }
                 list[#list + 1] = { t[1], t[2], t[3], z1 = zt, z2 = link, c = half }
@@ -431,6 +455,7 @@ function GateNodes()
         end
     end
     gateNodes, gateKey = list, key
+    if #ISLANDS > 0 and not islandWP then gateKey = nil end   -- v1.58 : iles pas encore situees : a refaire
     wipe(walkCache)
     return list
 end
@@ -438,7 +463,7 @@ end
 function Route.Walk(a, b)
     if not (a and b) or a[3] ~= b[3] then return nil end
     local d = Dist(a[1], a[2], b[1], b[2])
-    local za, zb = ZoneOf(a[4]), ZoneOf(b[4])
+    local za, zb = SpotZone(a), SpotZone(b)   -- v1.58 : une ile (Feathermoon) compte comme une zone
     if not za or not zb or za == zb then return d * WIND end
     local gates = GateNodes()                -- (avant la cle : vide walkCache si les passages ont change)
     local ck = za .. ">" .. zb .. ":" .. math.floor(a[1] / 50) .. ":" .. math.floor(a[2] / 50) .. ":"

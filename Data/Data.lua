@@ -103,6 +103,10 @@ D.TRANSPORTS = {
 
 -- Points de vol Horde (positions des maitres de vol : base Questie de Forever).
 -- key = morceau du nom affiche sur la carte de vol du jeu, pour reconnaitre les trajets appris.
+-- v1.58 : iles sans passage a pied (Route.lua, SpotZone) : { key, m, x, y, r } = centre et rayon en % de la carte ;
+-- reliees au reste seulement par leur bateau (D.TRANSPORTS). Aucune pour la Horde (Highroad : Feathermoon).
+D.ISLANDS = {}
+
 -- Passages a pied entre zones (estimations ; l'addon apprend les vrais passages quand tu les traverses).
 -- m,x,y : position sur une des deux cartes ; z : les deux zones reliees ; cost : surcout (ascenseur, etc.)
 D.GATES = {
