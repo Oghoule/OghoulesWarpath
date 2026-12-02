@@ -59,13 +59,28 @@ do
         return i and i.name or (GetZoneText and GetZoneText()) or "?"
     end
     local function stamp() return date and date("%Y-%m-%d %H:%M") or "" end
+    local function readHP()
+        local hp, mx = UnitHealth("player"), UnitHealthMax("player")
+        if ok(hp) and ok(mx) and mx > 0 then return math.floor(hp * 100 / mx) end
+    end
+    -- v1.57 : a PLAYER_REGEN_ENABLED, la vie est encore « secrete » (Midnight) : aucune victoire n'avait sa vie
+    -- notee (sauvegarde d'Oh, 14 sur 14). La duree est notee tout de suite, la vie relue toutes les 0,5 s (6 essais).
     local function finish()
         if #pending == 0 then return end
-        local hp, mx = UnitHealth("player"), UnitHealthMax("player")
-        local pct = (ok(hp) and ok(mx) and mx > 0) and math.floor(hp * 100 / mx) or nil
         local dur = fightStart and math.floor(now() - fightStart) or nil
-        for _, e in ipairs(pending) do e.hp, e.dur = pct, dur end
+        local list = {}
+        for _, e in ipairs(pending) do e.dur = dur; list[#list + 1] = e end
         wipe(pending)
+        local tries = 0
+        local function try()
+            tries = tries + 1
+            local pct = readHP()
+            if pct then
+                for _, e in ipairs(list) do e.hp = pct end
+                if WarpathPvPRefresh then WarpathPvPRefresh() end
+            elseif tries < 6 and C_Timer then C_Timer.After(0.5, try) end
+        end
+        try()
     end
     local MAXREC = 300
     local function inPvPInstance()
@@ -126,7 +141,10 @@ do
 
     -- ---------------------------------------------------------------- fiche
     local function diff(e)
-        if not e.hp then return L("difficulté inconnue", "unknown difficulty") end
+        if not e.hp then   -- v1.57 : anciennes victoires (vie jamais lue) : la duree seule
+            if e.dur then return string.format(L("combat de %d s", "%d s fight"), e.dur) end
+            return L("difficulté inconnue", "unknown difficulty")
+        end
         if e.hp > 60 then return L("|cff9cc7a8facile|r", "|cff9cc7a8easy|r") end
         if e.hp >= 20 then return L("|cffd6b866serré|r", "|cffd6b866close|r") end
         return L("|cffc24a3ede justesse|r", "|cffc24a3ebarely|r")
@@ -148,7 +166,9 @@ do
             Skin.Tip():AddLine(" ")
             Skin.Tip():AddLine(e.when .. " - " .. (e.z or ""), Skin.COL.gold[1], Skin.COL.gold[2], Skin.COL.gold[3])
             Skin.Tip():AddLine(who(e), Skin.COL.white[1], Skin.COL.white[2], Skin.COL.white[3])
-            if not death then
+            if not death and not e.hp and e.dur then
+                Skin.Tip():AddLine(string.format(L("Toi : niveau %s. Combat de %d s.", "You: level %s. %d s fight."), e.me or "?", e.dur), Skin.COL.soft[1], Skin.COL.soft[2], Skin.COL.soft[3], true)
+            elseif not death then
                 Skin.Tip():AddLine(string.format(L("Toi : niveau %s. Combat %s%s.", "You: level %s. Fight %s%s."), e.me or "?", diff(e),
                     (e.hp and string.format(L(", %d%% de vie", ", %d%% health"), e.hp) or "") .. (e.dur and string.format(L(", %d s", ", %d s"), e.dur) or "")), Skin.COL.soft[1], Skin.COL.soft[2], Skin.COL.soft[3], true)
             else
