@@ -260,7 +260,7 @@ do
         return type(msg) == "string" and msg:find(killPat) ~= nil
     end
 
-    local fr = CreateFrame("Frame")
+    local fr = ns.EventFrame()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "QUEST_TURNED_IN", "PLAYER_DEAD", "CHAT_MSG_COMBAT_XP_GAIN",
                          "PLAYER_LEVEL_UP", "PLAYER_MONEY" }) do pcall(fr.RegisterEvent, fr, e) end
     fr:SetScript("OnEvent", function(_, e, a1, a2)
@@ -283,7 +283,7 @@ do
         elseif e == "CHAT_MSG_COMBAT_XP_GAIN" then if isKill(a1) then ChronAdd("k") end
         else Touch() end
     end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() if State.DB then Touch() end end) end
+    ns.Ticker(30, function() if State.DB then Touch() end end)
 end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Chronicle)

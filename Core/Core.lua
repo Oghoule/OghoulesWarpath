@@ -48,13 +48,13 @@ ns.Trace = function(name)
 end
 -- Diagnostic : toute action bloquee par le jeu est notee des le chargement et affichee une fois connecte
 do
-    local blocked, fr = {}, CreateFrame("Frame")
+    local blocked, fr = {}, ns.EventFrame()
     fr:RegisterEvent("ADDON_ACTION_BLOCKED"); fr:RegisterEvent("ADDON_ACTION_FORBIDDEN"); fr:RegisterEvent("PLAYER_ENTERING_WORLD")
     local function flush()
         if #blocked == 0 or not DEFAULT_CHAT_FRAME then return end
         -- v1.50 : Lang vit dans le module Core (avant : cherche ici hors de l'environnement prive, toujours vide -> francais)
         local Lang = ns.Mod.Core.Lang
-        for _, m in ipairs(blocked) do DEFAULT_CHAT_FRAME:AddMessage("|TInterface\\AddOns\\OghoulesWarpath\\Media\\Gem:12:12:0:0|t |cffcdbb8eWarpath|r : |cffc24a3e" .. ((Lang and Lang() == "en") and "action blocked by the game" or "action bloquée par le jeu") .. "|r : " .. m) end
+        for _, m in ipairs(blocked) do DEFAULT_CHAT_FRAME:AddMessage("|T" .. ns.MEDIA .. "Gem:12:12:0:0|t |cffcdbb8eWarpath|r : |cffc24a3e" .. ((Lang and Lang() == "en") and "action blocked by the game" or "action bloquée par le jeu") .. "|r : " .. m) end
         wipe(blocked)
     end
     fr:SetScript("OnEvent", function(_, event, who, fn)
@@ -138,11 +138,11 @@ Core.D = ns.Data
 CHAIN, MAXLVL, DUNGEONS, IS_DUNGEON = Core.D.CHAIN, Core.D.MAXLVL, Core.D.DUNGEONS, Core.D.IS_DUNGEON
 IS_DUNGEON_SET = IS_DUNGEON
 
-ICON = "Interface\\AddOns\\OghoulesWarpath\\Media\\Warpath64"
-VERSION = "1.57"
+ICON = ns.MEDIA .. "Warpath64"
+VERSION = "1.58"
 MINLVL, MAIN_ORDER = Core.D.MINLVL, Core.D.MAIN_ORDER
 -- v1.41 (audit) : coche de l'addon (case cochee doree, comme les objectifs) au lieu de la coche verte du jeu
-CHECK = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\BoxDone:12:12|t"
+CHECK = "|T" .. ns.MEDIA .. "BoxDone:12:12|t"
 DOT = "|cff888888-|r"
 
 
@@ -203,7 +203,7 @@ function Core.say(msg, important)
     if important ~= "error" and not State.inCommand and lvl ~= "all" then
         if lvl == "none" or not important then return end
     end
-    print("|TInterface\\AddOns\\OghoulesWarpath\\Media\\Gem:12:12:0:0|t |cffcdbb8eWarpath|r : " .. tostring(msg))
+    print("|T" .. ns.MEDIA .. "Gem:12:12:0:0|t |cffcdbb8eWarpath|r : " .. tostring(msg))
 end
 
 ------------------------------------------------------------------

@@ -356,17 +356,18 @@ do
         -- la carte peut etre prete avant tes reglages (DB) : on attend qu'ils soient charges
         local function sync() if not State.DB then return end; cb.sync(); cb2.sync() end
         sync()
-        WorldMapFrame:HookScript("OnShow", function() Skin.ChipScale(cb, cb2); sync(); TrainerPinsRefresh(true) end)
+        WorldMapFrame:HookScript("OnShow", function() if State.asleep then return end; Skin.ChipScale(cb, cb2); sync(); TrainerPinsRefresh(true) end)
         local acc = 0
         WorldMapFrame:HookScript("OnUpdate", function(_, el)
             acc = acc + el; if acc < 0.25 then return end; acc = 0
+            if State.asleep then return end   -- v1.58 : personnage de l'autre camp
             Skin.ChipScale(cb, cb2)
             TrainerPinsRefresh()
         end)
     end
     if WorldMapFrame then setupMap() elseif C_Timer then C_Timer.After(2, setupMap) end
 
-    local fr = CreateFrame("Frame")
+    local fr = ns.EventFrame()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "PLAYER_UPDATE_RESTING" }) do
         pcall(fr.RegisterEvent, fr, e)
     end

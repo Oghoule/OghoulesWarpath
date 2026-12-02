@@ -31,7 +31,7 @@ Flow.AskChain, StartChain = nil, nil
 local wbChain = {}   -- v1.52 : enchainement du parcours Bande de guerre, par race (en cache)
 function Flow.MyChain()
     local c = Core.CHAIN[State.myRace]
-    if not c and UnitFactionGroup and UnitFactionGroup("player") == "Horde" then c = Core.CHAIN.Skyborne end
+    if not c and UnitFactionGroup and UnitFactionGroup("player") == (Core.D.FACTION or "Horde") then c = Core.CHAIN.Skyborne end
     -- v1.52 : parcours Bande de guerre : memes zones, sans celles de D.WARBAND_SKIP
     local skip = Core.D.WARBAND_SKIP
     if c and Core.Parcours() == "warband" and skip and next(skip) then
@@ -80,12 +80,25 @@ function Advance()
             Flow.SetGuide(nxt, true)
             return
         end
+        -- v1.58 (seance d'Oh, 2026-12-01) : une zone choisie a la main passe aussi a la suite une fois finie
+        -- (avant : rien ne se passait apres le OK de la derniere etape). On revient au choix automatique.
         local c = Flow.MyChain()
-        if c and not State.DB.manual then
+        if c then
             for k = 1, #c - 1 do
                 if c[k] == State.DB.guide and Core.Guides[c[k + 1]] then
+                    State.DB.manual = nil
                     Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[c[k + 1]])))
                     Flow.SetGuide(c[k + 1], true)
+                    return
+                end
+            end
+            if State.DB.manual then
+                -- zone hors de ta chaine : la meilleure zone pour toi
+                local nk = AutoPick()
+                if nk and nk ~= State.DB.guide and Core.Guides[nk] then
+                    State.DB.manual = nil
+                    Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[nk])))
+                    Flow.SetGuide(nk, true)
                     return
                 end
             end

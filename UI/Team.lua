@@ -68,7 +68,7 @@ local function CreateInvite()
 end
 
 -- largeur et positions fixees a chaque ouverture (la langue a pu changer) ; jamais pendant une invitation
-local GEM = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\Gem:10|t  "
+local GEM = "|T" .. ns.MEDIA .. "Gem:10|t  "
 local function Size(v)
     local bw = ButtonWidth(inv.L.fs)
     local w = math.max(360, 2 * bw + 3 * PAD)
@@ -227,7 +227,7 @@ local function UpdateBanner()
 end
 
 local function Start()
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() pcall(UpdateBanner); pcall(Group.Tick) end) end
+    ns.Ticker(1, function() pcall(UpdateBanner); pcall(Group.Tick) end)
 end
 
 -- v1.53 : ce que ce fichier offre aux autres (ns.Mod.Team)

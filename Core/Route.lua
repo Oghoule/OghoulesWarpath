@@ -25,7 +25,7 @@ Route.desiredWP = nil -- waypoint voulu par le guide (on le remet si le jeu l'ef
 local nativePending = false
 local function InFight() return InCombatLockdown and InCombatLockdown() end
 do
-    local fr = CreateFrame("Frame")
+    local fr = ns.EventFrame()
     fr:RegisterEvent("PLAYER_REGEN_ENABLED")
     fr:SetScript("OnEvent", function()
         if not nativePending then return end
@@ -207,11 +207,69 @@ local function transportByCost(s, here, there)
     return best
 end
 
+-- v1.58 (Highroad) : transport sans changer de continent (bateau Auberdine <-> Rut'theran, tram Stormwind <->
+-- Ironforge). Route.Walk le compte comme un passage (GateNodes) ; on le conseille s'il est sur le meilleur chemin,
+-- c.-a-d. si passer par lui coute autant que le meilleur trajet. Aucun pour la Horde (liste vide : rien ne change).
+local function sameContList(cont)
+    local list
+    for _, tr in ipairs(TRANSPORTS) do
+        if Continent(tr.from[1]) == cont and Continent(tr.to[1]) == cont then
+            list = list or {}
+            list[#list + 1] = tr
+        end
+    end
+    return list
+end
+local scCache, scCount = {}, 0   -- resultats gardes 10 s (TransportFor peut demander deux trajets par appel)
+local function sameContTransport(s, cont)
+    local list = sameContList(cont)
+    if not list then return nil end
+    local a, b = Route.PlayerWP(), Route.WP(s.m, s.x, s.y)
+    if not (a and b) then return nil end
+    local known = (State.DB and State.DB.useFlights ~= false) and Route.KnownFlights() or {}
+    local now = GetTime and GetTime() or 0
+    local key = s.m .. ":" .. s.x .. ":" .. s.y .. ":" .. math.floor(a[1] / 100) .. ":" .. math.floor(a[2] / 100) .. ":" .. #known
+    local hit = scCache[key]
+    if not WARPATH_TEST and hit and now - hit.t < 10 then return hit.best end
+    local direct = Route.TravelCost(a, b, known)
+    local best, bestCost
+    for _, tr in ipairs(list) do
+        local f1, t1 = Route.WP(tr.from[1], tr.from[2], tr.from[3]), Route.WP(tr.to[1], tr.to[2], tr.to[3])
+        local c1 = f1 and Route.TravelCost(a, f1, known)
+        local c2 = t1 and Route.TravelCost(t1, b, known)
+        if c1 and c2 and direct then
+            local cost = c1 + (tr.cost or RIDE) + c2
+            if cost <= direct * 1.03 + 5 and (not bestCost or cost < bestCost) then best, bestCost = tr, cost end
+        end
+    end
+    if scCount > 40 then wipe(scCache); scCount = 0 end
+    if not hit then scCount = scCount + 1 end
+    scCache[key] = { t = now, best = best }
+    return best
+end
+
+-- "Boat" / "Tram" / "Zep" : cle des textes (takeBoat, modeTram, boat...)
+function Route.TrKey(tr)
+    return (tr.kind == "boat" and "Boat") or (tr.kind == "tram" and "Tram") or "Zep"
+end
+
 function Route.TransportFor(s)
     if not (s and s.m and s.x) then return nil end
     local pm, px, py = Route.PlayerPos()
     local here, there = Continent(pm), Continent(s.m)
-    if not here or not there or here == there then return nil end
+    if not here or not there then return nil end
+    if here == there then return sameContTransport(s, here) end
+    local tr = Route.CrossTransport(s, here, there, pm, px, py)
+    -- v1.58 : le quai de depart est lui-meme de l'autre cote d'un bateau (Teldrassil -> Auberdine -> Stormwind) :
+    -- d'abord ce bateau-la
+    if tr then
+        local first = sameContTransport({ m = tr.from[1], x = tr.from[2], y = tr.from[3] }, here)
+        if first then return first end
+    end
+    return tr
+end
+
+function Route.CrossTransport(s, here, there, pm, px, py)
     local byCost = transportByCost(s, here, there)
     if byCost then return byCost end
     -- sans positions monde (chargement, carte inconnue) : l'ancien calcul, puis l'ordre de la liste
@@ -358,6 +416,19 @@ function GateNodes()
     end
     for _, g in ipairs(learned or {}) do
         list[#list + 1] = { g[1], g[2], g[3], z1 = g[4], z2 = g[5], c = g[6] or 0 }
+    end
+    -- v1.58 : transport sur un meme continent (bateau, tram) = deux passages relies par une "zone" a lui seul ;
+    -- la traversee coute tr.cost (ou RIDE), moitie a chaque quai. Aucun pour la Horde.
+    for k, tr in ipairs(TRANSPORTS) do
+        local f, t = Route.WP(tr.from[1], tr.from[2], tr.from[3]), Route.WP(tr.to[1], tr.to[2], tr.to[3])
+        if f and t and f[3] == t[3] then
+            local half = math.max(0, (tr.cost or RIDE) - Dist(f[1], f[2], t[1], t[2]) * WIND) / 2
+            local zf, zt, link = ZoneOf(tr.from[1]), ZoneOf(tr.to[1]), "tr" .. k
+            if zf ~= zt then
+                list[#list + 1] = { f[1], f[2], f[3], z1 = zf, z2 = link, c = half }
+                list[#list + 1] = { t[1], t[2], t[3], z1 = zt, z2 = link, c = half }
+            end
+        end
     end
     gateNodes, gateKey = list, key
     wipe(walkCache)

@@ -172,7 +172,7 @@ do
     local playedCb, playedMuted
     local function Unmute()
         if not playedMuted then return end
-        for _, cf in ipairs(playedMuted) do pcall(cf.RegisterEvent, cf, "TIME_PLAYED_MSG") end
+        for _, cf in ipairs(playedMuted) do pcall(cf.RegisterEvent, cf, "TIME_PLAYED_MSG") end   -- veille-ok : fenetres de chat du jeu
         playedMuted = nil
     end
     local function AskPlayed(cb)
@@ -238,7 +238,7 @@ do
         -- (SetGradient ne marche pas sur ce client, et des carreaux se voient : une image, Media/Shade.tga, noire,
         -- opaque a gauche au milieu, qui s'efface vers la droite et vers le haut et le bas ; generee par splash_tga.py)
         f.shade = f:CreateTexture(nil, "BACKGROUND"); f.shade:SetPoint("LEFT", f, "LEFT", 0, 0); f.shade:SetSize(1200, 520)
-        f.shade:SetTexture("Interface\\AddOns\\OghoulesWarpath\\Media\\Shade")
+        f.shade:SetTexture(ns.MEDIA .. "Shade")
         if f.shade.SetVertexColor then f.shade:SetVertexColor(1, 1, 1, 0.8) end
         -- ton personnage en grand, sans fond (comme pose dans le decor), qui fait jouer ses muscles
         f.model = CreateFrame("PlayerModel", nil, f)
@@ -259,7 +259,7 @@ do
         -- eclaboussure : trait de pinceau blanc (Media/Splash.tga, genere), teinte a la couleur de la classe,
         -- peint de gauche a droite (on devoile la texture, on ne l'etire pas)
         f.splash = f:CreateTexture(nil, "ARTWORK"); f.splash:SetHeight(SPLASH_H)
-        f.splash:SetTexture("Interface\\AddOns\\OghoulesWarpath\\Media\\Splash")
+        f.splash:SetTexture(ns.MEDIA .. "Splash")
         if f.splash.SetRotation then pcall(f.splash.SetRotation, f.splash, math.rad(-2)) end
         f.title = Skin.FS(f, 48, Skin.COL.cream, Skin.DISPLAY, "LEFT"); f.title:SetPoint("TOPLEFT", f.lvl, "BOTTOMLEFT", 16, -26)
         f.splash:SetPoint("LEFT", f.title, "LEFT", -44, -3)
@@ -461,7 +461,7 @@ do
         if C_Timer and C_Timer.After then C_Timer.After(1, close) else close() end
     end
 
-    local fr = CreateFrame("Frame")
+    local fr = ns.EventFrame()
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_SYSTEM", "QUEST_TURNED_IN",
                          "PLAYER_DEAD", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "TIME_PLAYED_MSG" }) do pcall(fr.RegisterEvent, fr, e) end
     fr:SetScript("OnEvent", function(_, e, a1, a2)

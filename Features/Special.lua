@@ -15,7 +15,7 @@ local LIST = {
     { key = "bag", guide = "sp_bag", final = 79976, minLvl = 14, maxLvl = 52, name = "spBagName", why = "spBagWhy",
       quests = { 79007, 79192, 79980, 79974, 79975, 79976 } },
 }
-local CAPITALS = { [1454] = true, [1458] = true }   -- Orgrimmar, Undercity : les zeppelins partent de la
+local CAPITALS = ns.Data.ZEP_CAPITALS or {}         -- capitales d'ou partent les zeppelins/bateaux (Data.lua, v1.58)
 local REASK = 3                                      -- niveaux avant de reproposer apres « Plus tard »
 local asking = nil
 
@@ -110,6 +110,4 @@ function Special.Check()
     end
 end
 
-if not WARPATH_TEST and C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(20, function() pcall(Special.Check) end)
-end
+if not WARPATH_TEST then ns.Ticker(20, function() pcall(Special.Check) end) end

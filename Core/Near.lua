@@ -597,7 +597,7 @@ end
 
 -- Villes fermees (Orgrimmar, Thunder Bluff, Undercity) : on y entre et on en sort par la porte,
 -- pas a vol d'oiseau a travers les murs (v1.39). Les portes sont dans D.GATES (Data.lua).
-local WALLED = { [1454] = true, [1456] = true, [1458] = true }
+local WALLED = ns.Data.WALLED or {}  -- Data.lua (v1.58)
 local gateFly = { key = nil, t = 0, fly = false }
 function CityGatePoint(s, me)
     if not (s and s.m and s.x) then return nil end

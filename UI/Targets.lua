@@ -15,13 +15,13 @@ do
     local HDR = 26   -- hauteur de l'en-tete (v1.41)
     local ICON = {
         fly    = "Interface\\Minimap\\Tracking\\FlightMaster",
-        giver  = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoAccept",
-        turnin = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoTurnin",
-        mob    = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoDo",
+        giver  = ns.MEDIA .. "IcoAccept",
+        turnin = ns.MEDIA .. "IcoTurnin",
+        mob    = ns.MEDIA .. "IcoDo",
         use    = "Interface\\CURSOR\\Interact",
         talk   = "Interface\\CURSOR\\Speak",
-        inn    = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoInn",    -- v1.41 : icones de l'addon (avant : celles du jeu)
-        buy    = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoShop",
+        inn    = ns.MEDIA .. "IcoInn",    -- v1.41 : icones de l'addon (avant : celles du jeu)
+        buy    = ns.MEDIA .. "IcoShop",
     }
     local panel, title, rows = nil, nil, {}
     local lastDock
@@ -149,7 +149,7 @@ do
         end
     end
     local lastLearn = 0
-    local learnEv = CreateFrame("Frame")
+    local learnEv = ns.EventFrame()
     for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do pcall(learnEv.RegisterEvent, learnEv, e) end
     learnEv:SetScript("OnEvent", function(_, e, unit)
         local u = (e == "NAME_PLATE_UNIT_ADDED" and unit) or (e == "PLAYER_TARGET_CHANGED" and "target") or "mouseover"
@@ -319,7 +319,7 @@ do
         if panel and panel:IsShown() then pcall(Dock); pcall(Dim) end
     end)
 
-    local ev = CreateFrame("Frame")
+    local ev = ns.EventFrame()
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
     -- v1.49 : juste avant le verrou du combat, on termine un deplacement en cours (encore permis a ce moment)
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")

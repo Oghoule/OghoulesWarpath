@@ -409,7 +409,7 @@ function CreateUI()
         b:Show()
     end
     -- entree en combat : on le cache juste avant le verrouillage (il ne sert a rien en combat)
-    local hsEv = CreateFrame("Frame")
+    local hsEv = ns.EventFrame()
     hsEv:RegisterEvent("PLAYER_REGEN_DISABLED")
     hsEv:RegisterEvent("PLAYER_REGEN_ENABLED")
     hsEv:SetScript("OnEvent", function(_, e)
@@ -998,6 +998,7 @@ wpTicker = CreateFrame("Frame")
 wpElapsed = 0
 distElapsed = 0
 wpTicker:SetScript("OnUpdate", function(_, dt)
+    if State.asleep then return end   -- v1.58 : personnage de l'autre camp
     distElapsed = distElapsed + (dt or 0)
     if distElapsed >= 0.5 then distElapsed = 0; Skin.UpdateDistance() end
     wpElapsed = wpElapsed + (dt or 0)

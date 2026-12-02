@@ -782,7 +782,7 @@ local function CreateOptions()
         local tg = CheckRow(pg, CW, "targets", function() return DB.targets ~= false end, function(v) DB.targets = v; if ns.Targets then ns.Targets.Refresh() end end)
         row(tg)
         tg:SetScript("OnEnter", function(self)
-            local function ico(n, r, g, b) return string.format("|TInterface\\AddOns\\OghoulesWarpath\\Media\\%s:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t", n, r, g, b) end
+            local function ico(n, r, g, b) return string.format("|T" .. ns.MEDIA .. "%s:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t", n, r, g, b) end
             E.Tip():SetOwner(self, "ANCHOR_RIGHT"); E.Tip():AddLine(T("targets"))
             E.Tip():AddLine(T("tgtLegend", ico("IcoAccept", 214, 184, 102), ico("IcoTurnin", 156, 199, 168),
                 ico("IcoDo", 205, 187, 142), "|TInterface\\Minimap\\Tracking\\FlightMaster:12|t"), 1, 1, 1, true)

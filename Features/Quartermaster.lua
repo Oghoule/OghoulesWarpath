@@ -19,7 +19,7 @@ local Route = ns.Mod.Route -- v1.50 : module
 local QMRenderPick, QMRenderTour, QMStart, QM_CITIES, QM_MAXLVL
 
 do
-    QM_CITIES = { [1454] = "Orgrimmar", [1456] = "Thunder Bluff", [1458] = "Undercity" }
+    QM_CITIES = ns.Data.QM_CITIES or {}   -- capitales du camp (Data.lua, v1.58)
     QM_MAXLVL = 15
     local SECONDARY = { [185] = true, [129] = true, [356] = true }
     local PRIMARY = { 164, 165, 197, 171, 202, 333, 182, 186, 393 }
@@ -260,15 +260,13 @@ do
         end)
         panel:Hide()
         -- distance a jour chaque seconde pendant la tournee
-        if C_Timer and C_Timer.NewTicker then
-            C_Timer.NewTicker(1, function()
-                if panel:IsShown() and panel.mode == "tour" then
-                    local p = QMPoint()
-                    local d = p and dist(p.m, p.x, p.y)
-                    panel.dist:SetText(d and Core.T("dist", math.floor(d + 0.5)) or "")
-                end
-            end)
-        end
+        ns.Ticker(1, function()
+            if panel:IsShown() and panel.mode == "tour" then
+                local p = QMPoint()
+                local d = p and dist(p.m, p.x, p.y)
+                panel.dist:SetText(d and Core.T("dist", math.floor(d + 0.5)) or "")
+            end
+        end)
     end
     local function layoutRows(list)
         local y = -(Window.HEAD_H or 34) - 12
@@ -411,7 +409,7 @@ do
     end
 
     -- PNJ ouverts : coche l'arret
-    local ev = CreateFrame("Frame")
+    local ev = ns.EventFrame()
     local MAP = { TRAINER_SHOW = TRAINER_KINDS, BANKFRAME_OPENED = { bank = true }, AUCTION_HOUSE_SHOW = { ah = true },
                   TAXIMAP_OPENED = { fly = true }, GOSSIP_SHOW = { inn = true }, MERCHANT_SHOW = { inn = true } }
     for e in pairs(MAP) do pcall(ev.RegisterEvent, ev, e) end

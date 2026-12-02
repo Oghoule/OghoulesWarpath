@@ -308,6 +308,11 @@ end
 do
     local raw = SlashCmdList["WARPATH"]
     SlashCmdList["WARPATH"] = function(msg)
+        if State.asleep then   -- v1.58 : personnage de l'autre camp
+            local n = Core.D.FACTION_NAME or {}
+            Core.say(Core.T("asleep", (Core.Lang() == "en" and n.en or n.fr) or "?"), true)
+            return
+        end
         State.inCommand = true
         local ok, err = pcall(raw, msg)
         State.inCommand = false
@@ -331,6 +336,7 @@ do
     _G["BINDING_NAME_CLICK WarpathTarget2:LeftButton"] = B("Cibler la 2e cible de l'étape", "Target the step's 2nd target")
 end
 _G.WarpathBinding = function(action)
+    if State.asleep then return end   -- v1.58 : personnage de l'autre camp
     if action == "ok" then Flow.Ignore()
     elseif action == "prev" then Flow.Peek(-1)
     elseif action == "next" then Flow.Peek(1)
@@ -343,6 +349,14 @@ end
 -- Premier lancement : courte presentation
 -- Quoi de neuf : les nouveautes depuis la derniere version que tu as vue (une fois par compte)
 local NEWS = {
+    { v = "1.58", fr = "Warpath et Highroad installés ensemble : la version de l'autre camp dort maintenant pour de bon. Avant, une partie continuait en cachette (ex. « Victoire ! » écrit deux fois après un joueur tué, et la cinématique de niveau risquait de s'afficher deux fois).",
+      en = "Warpath and Highroad installed together: the other faction's version now truly sleeps. Before, part of it kept running in the background (e.g. \"Victory!\" written twice after a player kill, and the level-up cinematic could show twice)." },
+    { v = "1.58", fr = "Fin d'une zone choisie à la main : le guide passe à la zone suivante (avant : rien ne se passait après le OK de la dernière étape).",
+      en = "End of a zone you picked yourself: the guide moves on to the next zone (before: nothing happened after the last step's OK)." },
+    { v = "1.58", fr = "Thousand Needles : à la fin de la zone, un détour par Gadgetzan (Tanaris), juste au sud de la piste, pour prendre son point de vol, utile plus tard.",
+      en = "Thousand Needles: at the end of the zone, a detour to Gadgetzan (Tanaris), just south of the racetrack, to grab its flight path for later." },
+    { v = "1.58", fr = "Sur un personnage de l'Alliance, Warpath se met en veille (pas de fenêtre, de flèche ni de bouton) et le dit en une ligne. Préparation d'Oghoule's Highroad, la future version Alliance.",
+      en = "On an Alliance character, Warpath goes to sleep (no window, arrow or button) and says so in one line. Getting ready for Oghoule's Highroad, the upcoming Alliance version." },
     { v = "1.57", fr = "Quêtes automatiques : quand tu parles à un PNJ, toute quête que le guide actuel te fera prendre est prise tout de suite, même si son tour n'est pas encore venu (avant : seulement les quêtes des prochaines étapes, et il fallait parfois recliquer le PNJ). Les remises se font aussi dès que l'objectif est fini, sans attendre.",
       en = "Auto quests: when you talk to an NPC, any quest the current guide will have you pick up is accepted right away, even if its turn hasn't come yet (before: only quests from the next few steps, and you sometimes had to click the NPC again). Turn-ins also happen as soon as the objective is done, without waiting." },
     { v = "1.57", fr = "Nouveau personnage : l'écran de choix du parcours (Bande de guerre / Éclaireur) attend la fin de la cinématique d'intro. Avant, il s'ouvrait derrière elle et Échap (pour passer la cinématique) le fermait en gardant Éclaireur sans te demander. Tu peux toujours changer avec /warpath parcours.",

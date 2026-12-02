@@ -117,6 +117,7 @@ local flight = nil      -- { from, to, t0, fk, tk } (fk / tk : cles D.FLIGHTS du
 local taxiFrom
 if hooksecurefunc then
     hooksecurefunc("TakeTaxiNode", function(i)
+        if State.asleep then return end   -- v1.58 : personnage de l'autre camp
         local to = TaxiNodeName and TaxiNodeName(i)
         flight = { from = taxiFrom, to = to, t0 = GetTime and GetTime() or 0,
                    fk = Route.NodeKey(taxiFrom), tk = Route.NodeKey(to) }
@@ -234,7 +235,7 @@ local function UpdateItemButton()
             if IsShiftKeyDown() and not State.DB.locked and not (InCombatLockdown and InCombatLockdown()) then self:StartMoving(); moving = true end
         end)
         itemBtn:SetScript("OnDragStop", function() if not (InCombatLockdown and InCombatLockdown()) then EndMove() end end)
-        local combatEv = CreateFrame("Frame")
+        local combatEv = ns.EventFrame()
         combatEv:RegisterEvent("PLAYER_REGEN_DISABLED")
         combatEv:SetScript("OnEvent", function() pcall(EndMove) end)
         itemBtn:HookScript("OnMouseUp", function(_, btn)
@@ -409,9 +410,7 @@ function Comfort.BagCheck()
     local msg = a and Core.T("bagSoon", math.max(1, math.floor(left / 60))) or Core.T("bagMissing")
     if Skin.Toast then Skin.Toast(Core.T("bagHead"), msg) else Core.say(msg) end
 end
-if not WARPATH_TEST and C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(60, function() pcall(Comfort.BagCheck) end)
-end
+if not WARPATH_TEST then ns.Ticker(60, function() pcall(Comfort.BagCheck) end) end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Comfort)
 do

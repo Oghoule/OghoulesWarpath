@@ -243,7 +243,7 @@ local function Build()
             if pending then pending = false; self:Show(); Render() end
         end
     end)
-    overlay:RegisterEvent("PLAYER_REGEN_DISABLED"); overlay:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ns.EventFrame(overlay):RegisterEvent("PLAYER_REGEN_DISABLED"); overlay:RegisterEvent("PLAYER_REGEN_ENABLED")
     if UISpecialFrames then table.insert(UISpecialFrames, "WarpathTutorial") end
     return overlay
 end
@@ -400,9 +400,7 @@ local function TipCheck()
     end
 end
 
-if not WARPATH_TEST and C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(2, function() pcall(TipCheck) end)
-end
+if not WARPATH_TEST then ns.Ticker(2, function() pcall(TipCheck) end) end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Tutorial)
 do

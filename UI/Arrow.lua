@@ -534,6 +534,7 @@ do
         acc = acc + el
         if acc < 0.04 then return end
         acc = 0
+        if State.asleep then return end                                                -- v1.58 : autre camp
         local m0 = Perf.PerfOn and Perf.PerfMem and Perf.PerfMem()                     -- v1.47 : /warpath perf
         local t0 = Perf.PerfOn and debugprofilestop and debugprofilestop()
         local ok = pcall(Update)

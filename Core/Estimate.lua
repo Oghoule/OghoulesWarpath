@@ -27,10 +27,11 @@ function QAvailable(q)
     local e = EST[q]
     if not e then return false end
     if e.rc and e.rc > 0 then
+        local sky = Core.D.SKY_BIT or 2 ^ 33               -- bit Skyborne du camp (Data.lua, v1.58)
         if RACEBIT[State.myRace] then
-            if not HasBit(e.rc, RACEBIT[State.myRace]) and not (e.rc >= 2 ^ 32 and e.rc % 2 ^ 32 == 0 and HasBit(e.rc, 2 ^ 33)) then return false end
-        elseif e.rc >= 2 ^ 32 and not HasBit(e.rc, 2 ^ 33) then
-            return false                                   -- nouvelle race (Skyborne) : quete reservee a l'Alliance
+            if not HasBit(e.rc, RACEBIT[State.myRace]) and not (e.rc >= 2 ^ 32 and e.rc % 2 ^ 32 == 0 and HasBit(e.rc, sky)) then return false end
+        elseif e.rc >= 2 ^ 32 and not HasBit(e.rc, sky) then
+            return false                                   -- nouvelle race (Skyborne) : quete reservee a l'autre camp
         end
     end
     if e.cl and e.cl > 0 and Est.CLASSBIT[State.myClass] and not HasBit(e.cl, Est.CLASSBIT[State.myClass]) then return false end

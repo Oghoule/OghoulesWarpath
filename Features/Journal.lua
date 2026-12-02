@@ -105,7 +105,7 @@ do
         lastXP, lastMax, lastLvl = cur, max, lvl
     end
 
-    local f = CreateFrame("Frame")
+    local f = ns.EventFrame()
     for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "LOOT_OPENED",
                          "GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "TAXIMAP_OPENED",
                          "PLAYER_ENTERING_WORLD" }) do
@@ -117,7 +117,7 @@ do
         elseif e == "PLAYER_ENTERING_WORLD" then lastXP = nil; xpUpdate()
         else act() end
     end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(TICK, function() tick(); line() end) end
+    ns.Ticker(TICK, function() tick(); line() end)
 
     local function hm(s) s = math.floor(s or 0); return string.format("%dh%02d", math.floor(s / 3600), math.floor(s % 3600 / 60)) end
     local function rate(xp, a) return (a or 0) > 60 and Est.FormatNum(math.floor(xp * 3600 / a)) or "-" end

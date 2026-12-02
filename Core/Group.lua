@@ -29,7 +29,7 @@ local PREFIX, MAXLEN, KEEP = "OWTEAM1", 240, 5
 local DIG = "0123456789abcdefghijklmnopqrstuvwxyz"
 -- (v1.55 : 13 px au lieu de 10, « a faire » gris-beige au lieu de brun fonce : on les voyait a peine ;
 -- losange BLANC GemWhite : Gem.tga est rouge, la couleur demandee s'y multipliait et tout sortait rouge)
-local GEM = "|TInterface\\AddOns\\OghoulesWarpath\\Media\\GemWhite:13:13:0:0:32:32:0:32:0:32:%d:%d:%d|t"
+local GEM = "|T" .. ns.MEDIA .. "GemWhite:13:13:0:0:32:32:0:32:0:32:%d:%d:%d|t"
 -- (choix de l'auteur, v1.55) vert = deja faite (reglee), or = dans son journal (en cours), gris froid = a faire
 -- (seule couleur froide : l'ancien gris-beige ressemblait trop a l'or)
 local COLORS = { done = { 120, 205, 135 }, log = { 228, 186, 82 }, todo = { 122, 132, 150 } }

@@ -109,7 +109,7 @@ end
 -- marche de SPF) + celles de Data.lua (D.GATES). Les villes fermees restent a Near.CityGatePoint.
 -- Un vol plus rapide : pas de porte, la fleche et le conseil de vol visent l'objectif (comme CityGatePoint).
 local GATE_PASSED = 25 -- yards : porte atteinte, on vise la suivante (ou l'objectif)
-local WALLED = { [1454] = true, [1456] = true, [1458] = true } -- Orgrimmar, Thunder Bluff, Undercity
+local WALLED = ns.Data.WALLED or {}  -- villes fermees (Data.lua, v1.58)
 local gateList                       -- { {monde x, monde y, continent, z1 =, z2 =, c = cout, m =, x =, y =}, ... }
 local plan = {}                      -- dernier calcul : cout de chaque porte jusqu'a l'objectif, et la porte suivante
 local gateFly = { key = nil, t = 0, fly = false }

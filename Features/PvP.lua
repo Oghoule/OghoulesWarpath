@@ -125,7 +125,7 @@ do
         if WarpathPvPRefresh then WarpathPvPRefresh() end
     end
 
-    local f = CreateFrame("Frame")
+    local f = ns.EventFrame()
     for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_FOCUS_CHANGED", "PLAYER_REGEN_DISABLED",
                          "PLAYER_REGEN_ENABLED", "PLAYER_PVP_KILLS_CHANGED", "PLAYER_DEAD" }) do pcall(f.RegisterEvent, f, e) end
     f:SetScript("OnEvent", function(_, e)
@@ -268,10 +268,11 @@ do
             Skin.Tip():Show()
         end)
         cb:SetScript("OnLeave", function() Skin.Tip():Hide() end)
-        WorldMapFrame:HookScript("OnShow", function() Skin.ChipScale(cb); cb:SetChecked(shown()); WarpathPvPRefresh(true) end)
+        WorldMapFrame:HookScript("OnShow", function() if State.asleep then return end; Skin.ChipScale(cb); cb:SetChecked(shown()); WarpathPvPRefresh(true) end)
         local acc = 0
         WorldMapFrame:HookScript("OnUpdate", function(_, el)
             acc = acc + el; if acc < 0.2 then return end; acc = 0
+            if State.asleep then return end   -- v1.58 : personnage de l'autre camp
             Skin.ChipScale(cb)
             WarpathPvPRefresh()
         end)

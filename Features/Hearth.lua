@@ -126,7 +126,7 @@ do
         table.sort(cand, function(a, b) if a.grey ~= b.grey then return a.grey and true or false end return a.name < b.name end)
         local names = {}
         for k = 1, math.min(3, #cand) do names[#names + 1] = cand[k].name .. (cand[k].grey and (" (" .. Core.T("grey") .. ")") or "") end
-        return { kind = "log", icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoAccept", tint = Skin.COL.accent,
+        return { kind = "log", icon = ns.MEDIA .. "IcoAccept", tint = Skin.COL.accent,
                  text = Core.T(n >= LOG_MAX and "logFull" or "logNear", n, LOG_MAX)
                      .. (#names > 0 and ("  " .. Core.T("logDrop", table.concat(names, ", "))) or "") }
     end
@@ -162,11 +162,11 @@ do
                             end
                             local vn = best and (ns.NpcNames or {})[best] or "?"
                             if best and bestD < 120 then
-                                return { kind = "buy", npc = best, icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoShop", tint = Skin.COL.accent,
+                                return { kind = "buy", npc = best, icon = ns.MEDIA .. "IcoShop", tint = Skin.COL.accent,
                                          text = (j == i) and Core.T("buyNow", miss, name, vn) or ((j - i == 1) and Core.T("buyHere1", miss, name, vn, Core.QName(s) or name) or Core.T("buyHere", miss, name, vn, j - i, Core.QName(s) or name)) }
                             elseif j == i and s.t ~= "accept" then
                                 local v = best and ns.Vendors[best]
-                                return { kind = "buyFar", npc = best, icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoShop", tint = Skin.COL.accent,
+                                return { kind = "buyFar", npc = best, icon = ns.MEDIA .. "IcoShop", tint = Skin.COL.accent,
                                          text = Core.T("buyMissing", miss, name, vn, v and (Est.MAPNAME[v[1]] or "") or "") }
                             end
                         end
@@ -193,7 +193,7 @@ do
             if w and w[3] == here[3] and Route.Dist(here[1], here[2], w[1], w[2]) < 60 and not (h and h.inn == inn.id) then
                 local vNew, vCur = InnValue(w, up, len), InnValue(H, up, len)
                 if vNew > MIN_GAIN and vNew > vCur + 90 then
-                    return { kind = "bind", npc = inn.id, icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoInn", tint = Skin.COL.accent,
+                    return { kind = "bind", npc = inn.id, icon = ns.MEDIA .. "IcoInn", tint = Skin.COL.accent,
                              text = Core.T("hsBind", (ns.NpcNames or {})[inn.id] or "?", math.floor(vNew / 60 + 0.5)) }
                 end
             end
@@ -208,7 +208,7 @@ do
         if cd > 0 then
             -- en recharge : l'attendre vaut-il le coup ?
             if cd < now - MIN_GAIN then
-                return { kind = "wait", icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoHearth", tint = Skin.COL.accent,
+                return { kind = "wait", icon = ns.MEDIA .. "IcoHearth", tint = Skin.COL.accent,
                          text = Core.T("hsWait", math.ceil(cd / 60), math.floor((now - cd) / 60 + 0.5)) }
             end
             return nil
@@ -228,10 +228,10 @@ do
         end
         local need = (now < SMALL) and now or now * 1.3
         if bestU and best >= MIN_GAIN and best >= need then
-            return { kind = "hold", icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoHearth", tint = Skin.COL.accent,
+            return { kind = "hold", icon = ns.MEDIA .. "IcoHearth", tint = Skin.COL.accent,
                      text = Core.T("hsHold", math.floor(best / 60 + 0.5), math.max(1, math.floor(bestU.eta / 60 + 0.5)), Core.QName(bestU.s) or bestU.s.zone or Est.MAPNAME[bestU.s.m] or "?") }
         end
-        return { kind = "use", icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoHearth", tint = Skin.COL.accent, text = Core.T("hsUse", h.name or "?", mins, math.floor(len / 60 + 0.5)) }
+        return { kind = "use", icon = ns.MEDIA .. "IcoHearth", tint = Skin.COL.accent, text = Core.T("hsUse", h.name or "?", mins, math.floor(len / 60 + 0.5)) }
     end
 
     -- quete de l'etape ratee (escorte, delai) : la reprendre chez le donneur
@@ -240,7 +240,7 @@ do
         if not s or not (C_QuestLog and C_QuestLog.IsFailed) then return nil end
         for _, id in ipairs(Core.Ids(s)) do
             if Core.logById[id] ~= nil and C_QuestLog.IsFailed(id) then
-                return { kind = "failed", icon = "Interface\\AddOns\\OghoulesWarpath\\Media\\IcoAccept", tint = Skin.COL.red,
+                return { kind = "failed", icon = ns.MEDIA .. "IcoAccept", tint = Skin.COL.red,
                          text = Core.T("questFailed", Core.QuestTitle(id) or Core.QName(s) or ("#" .. id)) }
             end
         end
@@ -277,7 +277,7 @@ do
         State.DB.hearth = { m = m, x = x, y = y, name = name, inn = best }
         cache.key = nil
     end
-    local ev = CreateFrame("Frame")
+    local ev = ns.EventFrame()
     pcall(ev.RegisterEvent, ev, "HEARTHSTONE_BOUND")
     pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SUCCEEDED")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
