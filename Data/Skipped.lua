@@ -5,11 +5,12 @@ ns.Skipped = {
     { 861, 46.0, 63.4, 8589934770, 10, "The Hunter's Way" },
   },
   [1413] = {
-    { 896, 63.4, 38.5, 0, 13, "Miner's Fortune" },
     { 959, 63.1, 37.6, 0, 14, "Trouble at the Docks" },
     { 1069, 62.4, 37.6, 0, 15, "Deepmoss Spider Eggs" },
     { 1130, 44.9, 59.1, 8589934770, 20, "Melor Sends Word" },
     { 1145, 51.1, 29.6, 8589934770, 29, "The Swarm Grows" },
+    { 96339, 62.0, 39.4, 0, 1, "Legacy Reward: Replica Ironforge Air Rifle" },
+    { 96383, 62.0, 39.4, 0, 1, "Legacy Reward: Spectral Bear Cub" },
     { 97003, 52.6, 29.1, 8589934770, 15, "Chol'aruk the Ravener" },
   },
   [1420] = {
@@ -32,12 +33,6 @@ ns.Skipped = {
   [1441] = {
     { 1111, 77.8, 77.3, 0, 30, "Wharfmaster Dizzywig" },
     { 5762, 77.8, 77.3, 0, 28, "Hemet Nesingwary" },
-  },
-  [1442] = {
-    { 5881, 47.2, 61.2, 8589934770, 23, "Calling in the Reserves" },
-    { 6282, 47.2, 61.2, 8589934770, 18, "Harpies Threaten" },
-    { 6393, 47.4, 64.2, 8589934770, 19, "Elemental War" },
-    { 86576, 47.2, 61.2, 8589934770, 18, "Bloodfury Trinkets" },
   },
   [1443] = {
     { 1367, 56.3, 59.7, 8589934770, 30, "Magram Alliance" },

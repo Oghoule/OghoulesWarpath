@@ -164,7 +164,10 @@ end
 function HasEvidence(key)
     local count = 0
     for _, s in ipairs(Core.Guides[key].steps) do
-        if s.t == "turnin" and Core.ListHas(s.class, State.myClass) and Core.ListHas(s.race, State.myRace) then
+        -- v1.60 (seance d'Oh, 2026-12-02) : Applies (classe, race ET parcours). Avant, les remises Eclaireur du debut
+        -- d'Arathi (Wet Job, Eagle's Fist, This Must Be The Place, faites a Hillsbrad en Bande de guerre) comptaient :
+        -- Arathi passait pour commencee au niveau 32.
+        if s.t == "turnin" and Core.Applies(s) then
             for _, id in ipairs(Core.Ids(s)) do
                 if Core.Rendue(id) then count = count + 1; break end
             end
@@ -213,14 +216,17 @@ function AutoPick()
     local c = Flow.MyChain()
     if not c then return nil end
     local lvl = UnitLevel("player")
+    -- v1.60 (demande de l'auteur, 2026-12-02) : jamais plus de 2 niveaux sous le minimum d'une zone. Ni les quetes
+    -- rendues, ni une zone jugee finie (toutes ses prises encore trop hautes) n'y font sauter plus tot.
+    local function tooHigh(key) return lvl < (Core.MINLVL[key] or 1) - 2 end
     local best = 1
     for k, key in ipairs(c) do
         if Core.Guides[key] then
             if lvl >= (Core.MAXLVL[key] or 99) and k < #c then best = math.max(best, k + 1) end
-            if HasEvidence(key) then best = math.max(best, k) end
+            if not tooHigh(key) and HasEvidence(key) then best = math.max(best, k) end
         end
     end
-    while best < #c and AllDone(c[best]) do best = best + 1 end
+    while best < #c and not tooHigh(c[best + 1]) and AllDone(c[best]) do best = best + 1 end
     return c[best]
 end
 

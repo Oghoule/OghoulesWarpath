@@ -701,7 +701,9 @@ function Skin.RefreshInner(forceWP)
         if not State.peek and State.DB.useFlights ~= false and not (UnitOnTaxi and UnitOnTaxi("player")) then
             local here = Route.PlayerWP()
             -- v1.56 : porte entre zones : le vol se juge vers l'objectif, pas vers la porte
-            local aim = (sp and sp.kind == "zgate") and dest or g
+            -- v1.58 : idem pour un point du trajet GPS ou une porte de ville (avant : le vol etait compare au
+            -- prochain point du trajet, a quelques metres, et disparaissait pres du maitre de vol : boucle)
+            local aim = (sp and (sp.kind == "zgate" or sp.kind == "leg" or sp.kind == "gate")) and dest or g
             local leg = tr and Route.WP(tr.from[1], tr.from[2], tr.from[3]) or (aim.m and aim.x and Route.WP(aim.m, aim.x, aim.y))
             if here and leg then
                 -- le vol deja conseille n'est garde que pour la meme destination (v1.45)

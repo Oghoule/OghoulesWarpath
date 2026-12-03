@@ -908,6 +908,8 @@ end
 local function pickReady(id, e, lvl)
     if Core.logById[id] ~= nil or Core.Rendue(id) then return false end
     if (e.r or 0) > lvl or e.it or not e.s or not Est.QAvailable(id) then return false end
+    -- v1.60 (Hidden Enemies propose au niveau 32, seance d'Oh 2026-12-02) : plus de quete de donjon devenue grise
+    if e.l and Core.IsGrey({ lvl = e.l }) then return false end
     for _, p in ipairs(e.p or {}) do if not Core.Rendue(p) then return false end end
     if e.p1 then
         local ok = false
