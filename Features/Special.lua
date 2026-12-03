@@ -11,9 +11,11 @@ local Skin = ns.Mod.Skin
 local Route = ns.Mod.Route
 
 -- noms propres a ce fichier
+-- 1re quete du sac selon le camp (Horde : prise dans les Barrens ; Alliance/Highroad : prise en Westfall), suite commune
+local BAG_FIRST = ({ Horde = 79007, Alliance = 79008 })[ns.Data.FACTION] or 79007
 local LIST = {
     { key = "bag", guide = "sp_bag", final = 79976, minLvl = 14, maxLvl = 52, name = "spBagName", why = "spBagWhy",
-      quests = { 79007, 79192, 79980, 79974, 79975, 79976 } },
+      quests = { BAG_FIRST, 79192, 79980, 79974, 79975, 79976 } },
 }
 local CAPITALS = ns.Data.ZEP_CAPITALS or {}         -- capitales d'ou partent les zeppelins/bateaux (Data.lua, v1.58)
 local REASK = 3                                      -- niveaux avant de reproposer apres « Plus tard »

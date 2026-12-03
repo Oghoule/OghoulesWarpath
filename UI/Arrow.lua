@@ -140,7 +140,8 @@ do
             dist:SetText(Skin.Caps(Core.T("arrowPreview")))
         end
         tex:SetRotation(0)
-        gem:SetRotation(0); gem:SetVertexColor(0.80, 0.14, 0.18); gem:Show()
+        local gc = Skin.THEME.arrowGem   -- couleur du camp (Skin.lua)
+        gem:SetRotation(0); gem:SetVertexColor(gc[1], gc[2], gc[3]); gem:Show()
         ApplyScale()
         frame:Show()
     end
@@ -182,7 +183,8 @@ do
             local ang = math.atan2(dy, dx) - facing
             ang = (ang + math.pi) % (2 * math.pi) - math.pi      -- ramene entre -pi et pi
             tex:SetRotation(ang); gem:SetRotation(ang)
-            if math.abs(ang) < ON_COURSE then gem:SetVertexColor(0.80, 0.14, 0.18) else gem:SetVertexColor(0.55, 0.55, 0.55) end
+            local gc = Skin.THEME.arrowGem   -- couleur du camp (Skin.lua)
+            if math.abs(ang) < ON_COURSE then gem:SetVertexColor(gc[1], gc[2], gc[3]) else gem:SetVertexColor(0.55, 0.55, 0.55) end
             local di = math.floor(d + 0.5)
             if di ~= lastD then lastD = di; dist:SetText(Skin.Caps(Core.T("dist", di))) end
         end
@@ -348,7 +350,8 @@ do
             t = CreateFrame("Frame", nil, parent)
             local g = Skin.COL.accent
             t.edge = t:CreateTexture(nil, "OVERLAY", nil, 1); t.edge:SetAllPoints()
-            t.edge:SetColorTexture(0.08, 0.05, 0.03, 0.9)
+            local e = Skin.THEME.arrowEdge   -- couleur du camp (Skin.lua)
+            t.edge:SetColorTexture(e[1], e[2], e[3], 0.9)
             t.fill = t:CreateTexture(nil, "OVERLAY", nil, 2)
             t.fill:SetPoint("TOPLEFT", 1.5, -1.5); t.fill:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
             t.fill:SetColorTexture(g[1], g[2], g[3], 1)

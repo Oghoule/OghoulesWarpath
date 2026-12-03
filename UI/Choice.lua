@@ -20,7 +20,7 @@ local PULSE = 1.6                        -- secondes par battement du halo
 local DIM, LIT = 0.65, 0.07              -- voile sur l'autre carte, eclat de la carte survolee
 local GROW = 0.04                        -- la carte survolee grossit de 4 %
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
-local GAME_ART = 2139059                 -- interface/framegeneral/uiframehordebackground.blp
+local TH = Skin.THEME                    -- couleurs et fond du camp (Skin.lua, THEMES)
 local GOLDC = { 0.85, 0.68, 0.32 }
 
 local screen, cards, onDone
@@ -73,7 +73,8 @@ local function SetArt(c)
         c.fx:SetTexture(MEDIA .. name .. "Fx"); c.hasFx = true
         c.art:SetTexCoord(0, 1, 0, 0.75); c.fx:SetTexCoord(0, 1, 0, 0.75)   -- 512x768 en haut d'un 512x1024
     else
-        c.art:SetTexture(GAME_ART); c.art:SetVertexColor(0.75, 0.35, 0.3); c.art:SetAlpha(0.55); c.art:SetTexCoord(0, 1, 0, 1)
+        local a = TH.choiceArt
+        c.art:SetTexture(TH.gameArt); c.art:SetVertexColor(a[1], a[2], a[3]); c.art:SetAlpha(0.55); c.art:SetTexCoord(0, 1, 0, 1)
         c.fx:SetTexture(nil); c.hasFx = false
     end
 end
@@ -89,21 +90,23 @@ local function Card(parent, key, x)
     c:SetSize(W, H); c:SetPoint("CENTER", parent, "CENTER", x, -10)
     c.key, c.x = key, x
     c.glow = Glow(c, parent)
-    local base = Skin.Tex(c, { 0.24, 0.09, 0.08 }, 1, "BACKGROUND"); base:SetAllPoints()
+    local base = Skin.Tex(c, TH.choiceBase, 1, "BACKGROUND"); base:SetAllPoints()
     c.art = c:CreateTexture(nil, "ARTWORK", nil, 1); c.art:SetAllPoints()
     c.fx = c:CreateTexture(nil, "ARTWORK", nil, 2); c.fx:SetAllPoints(); c.fx:SetAlpha(0)
     -- eclaircit un peu la carte survolee
-    c.lit = c:CreateTexture(nil, "ARTWORK", nil, 4); c.lit:SetAllPoints(); c.lit:SetColorTexture(1, 0.85, 0.7, 1)
+    c.lit = c:CreateTexture(nil, "ARTWORK", nil, 4); c.lit:SetAllPoints()
+    c.lit:SetColorTexture(TH.choiceLit[1], TH.choiceLit[2], TH.choiceLit[3], 1)
     if c.lit.SetBlendMode then c.lit:SetBlendMode("ADD") end
     c.lit:SetAlpha(0)
     -- bas assombri pour le texte
     local shade = c:CreateTexture(nil, "ARTWORK", nil, 3)
     shade:SetColorTexture(1, 1, 1, 1)
     shade:SetPoint("BOTTOMLEFT"); shade:SetPoint("BOTTOMRIGHT"); shade:SetHeight(H * 0.45)
+    local sh = TH.choiceShade
     if shade.SetGradient and CreateColor then
-        shade:SetGradient("VERTICAL", CreateColor(0.04, 0.02, 0.02, 0.92), CreateColor(0.04, 0.02, 0.02, 0))
+        shade:SetGradient("VERTICAL", CreateColor(sh[1], sh[2], sh[3], 0.92), CreateColor(sh[1], sh[2], sh[3], 0))
     else
-        shade:SetColorTexture(0.04, 0.02, 0.02, 0.6)
+        shade:SetColorTexture(sh[1], sh[2], sh[3], 0.6)
     end
     -- voile qui assombrit la carte quand on survole l'autre
     c.veil = c:CreateTexture(nil, "OVERLAY", nil, 6); c.veil:SetAllPoints(); c.veil:SetColorTexture(0, 0, 0, 1); c.veil:SetAlpha(0)
@@ -117,7 +120,7 @@ local function Card(parent, key, x)
     local top = CreateFrame("Frame", nil, c); top:SetSize(40, 40); top:SetPoint("CENTER", c, "TOP", 0, 0)
     top:SetFrameLevel(c:GetFrameLevel() + 5)
     local gem = top:CreateTexture(nil, "OVERLAY"); gem:SetAllPoints()
-    gem:SetTexture(MEDIA .. "Gem"); gem:SetVertexColor(0.78, 0.22, 0.18)
+    gem:SetTexture(MEDIA .. "Gem"); gem:SetVertexColor(TH.choiceGem[1], TH.choiceGem[2], TH.choiceGem[3])
     -- textes : cadre a part (pas d'echelle), au-dessus de la carte
     c.txt = CreateFrame("Frame", nil, parent); c.txt:SetSize(W, H); c.txt:SetPoint("CENTER", parent, "CENTER", x, -10)
     c.txt:SetFrameLevel(c:GetFrameLevel() + 8)

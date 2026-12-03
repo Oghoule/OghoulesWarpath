@@ -210,7 +210,7 @@ end
 
 -- v1.58 (Highroad) : transport sans changer de continent (bateau Auberdine <-> Rut'theran, tram Stormwind <->
 -- Ironforge). Route.Walk le compte comme un passage (GateNodes) ; on le conseille s'il est sur le meilleur chemin,
--- c.-a-d. si passer par lui coute autant que le meilleur trajet. Aucun pour la Horde (liste vide : rien ne change).
+-- c.-a-d. si passer par lui coute autant que le meilleur trajet. Horde : zeppelin Undercity <-> Grom'gol.
 local function sameContList(cont)
     local list
     for _, tr in ipairs(TRANSPORTS) do
@@ -249,9 +249,9 @@ local function sameContTransport(s, cont)
     return best
 end
 
--- "Boat" / "Tram" / "Zep" : cle des textes (takeBoat, modeTram, boat...)
+-- "Boat" / "Tram" / "Sky" / "Zep" : cle des textes (takeBoat, modeTram, boat...) ; Sky : navire du ciel de Zephras
 function Route.TrKey(tr)
-    return (tr.kind == "boat" and "Boat") or (tr.kind == "tram" and "Tram") or "Zep"
+    return (tr.kind == "boat" and "Boat") or (tr.kind == "tram" and "Tram") or (tr.kind == "sky" and "Sky") or "Zep"
 end
 
 function Route.TransportFor(s)

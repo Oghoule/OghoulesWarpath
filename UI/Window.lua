@@ -865,7 +865,7 @@ ns.E = {
     DungeonIdeal = function(k) return Flow.DungeonIdeal and Flow.DungeonIdeal(k) end,   -- v1.47 : n'est plus dans _G (DECL)
     DungeonSheetOpen = function(k) return DungeonSheet.DungeonSheetOpen and DungeonSheet.DungeonSheetOpen(k) end,
     DungeonBadge = function(k) if DungeonSheet.DungeonBadge then return DungeonSheet.DungeonBadge(k) end; return 0, 0 end,
-    Kit = { COL = Skin.COL, FONT = Skin.FONT, DISPLAY = Skin.DISPLAY, Caps = Skin.Caps, Upper = Core.Upper, Spaced = Skin.Spaced, FS = Skin.FS, Tex = Skin.Tex,
+    Kit = { COL = Skin.COL, THEME = Skin.THEME, FONT = Skin.FONT, DISPLAY = Skin.DISPLAY, Caps = Skin.Caps, Upper = Core.Upper, Spaced = Skin.Spaced, FS = Skin.FS, Tex = Skin.Tex,
             Diamond = Skin.Diamond, Divider = Skin.Divider, TitledRule = Skin.TitledRule, FlatButton = Skin.FlatButton,
             Border = Skin.Border, SectionHead = Skin.SectionHead, Chip = Skin.Chip, DiamondCheck = Skin.DiamondCheck,
             HeadButton = Skin.HeadButton, ScaleGrip = Skin.ScaleGrip, GoldFrame = Skin.GoldFrame },

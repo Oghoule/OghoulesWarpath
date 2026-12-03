@@ -16,7 +16,8 @@ D.CHAIN.Skyborne = { "zephras", "barrens", "stonetalon", "ashenvale", "sbarrens"
 -- A remplir avec le contenu du parcours (etude_donjons.md, outils) ; verifier qu'aucune quete d'une autre
 -- zone n'en depend (prerequis) avant d'en ajouter une.
 D.WARBAND_SKIP = {
-    stonetalon = true,   -- 20-23 : remplacee par Ruins of Lordaeron + Shadowfang Keep (2026-11-26, etude_donjons)
+    -- stonetalon : rendue a la Bande de guerre le 2026-12-02 (sans elle, Ashenvale a 20 au lieu de 23 : meme niveau
+    -- que l'Eclaireur a 1 pres, decision de l'auteur ; +0,7 h sur le 1-60 au modele audit/time.lua)
     sbarrens = true,     -- 25-27 : remplacee par Blackfathom Deeps + Razorfen Kraul ; aucune quete plus loin n'en depend
 }
 -- v1.52 : duree d'un premier passage efficace (min, premier -> dernier monstre), pour l'estimation de l'etape
@@ -94,6 +95,14 @@ D.TRANSPORTS = {
     { id = "zep_uc_org", kind = "zep", from = { 1420, 60.7, 58.9 }, to = { 1411, 50.8, 13.5 }, dest = "Orgrimmar", where = "towerUC" },
     { id = "zep_org_gg", kind = "zep", from = { 1411, 50.7, 12.9 }, to = { 1434, 31.4, 29.9 }, dest = "Grom'gol", where = "towerOrg" },
     { id = "zep_gg_org", kind = "zep", from = { 1434, 31.4, 29.9 }, to = { 1411, 50.7, 12.9 }, dest = "Orgrimmar", where = "towerGG" },
+    -- 2026-12-02 : Undercity <-> Grom'gol (meme continent : Route.lua › sameContTransport, comme le tram de Highroad).
+    -- Quais : Shortest Path Forever (Data/Routes.lua, trajet 301, quais 11 et 12), convertis avec Data/Zones.lua.
+    { id = "zep_uc_gg", kind = "zep", from = { 1420, 61.9, 58.9 }, to = { 1434, 31.5, 29.1 }, dest = "Grom'gol", where = "towerUC" },
+    { id = "zep_gg_uc", kind = "zep", from = { 1434, 31.5, 29.1 }, to = { 1420, 61.9, 58.9 }, dest = "Undercity", where = "towerGG" },
+    -- 2026-12-02 : Zephras Isle <-> Thunder Bluff (Forever, Skyborne ; SPF trajet 11457, quais 22 et 23 ; cadre de
+    -- l'ile : SPF Data/Taxi.lua › Landmasses). Sans carte de Zephras trouvee en jeu : retire (Est.ResolveNewMaps).
+    { id = "zep_zeph_tb", kind = "zep", from = { -16593, 57.8, 81.0 }, to = { 1412, 34.3, 26.1 }, dest = "Thunder Bluff", where = "towerZephras" },
+    { id = "zep_tb_zeph", kind = "zep", from = { 1412, 34.3, 26.1 }, to = { -16593, 57.8, 81.0 }, dest = "Zephras Isle", where = "towerMulgore" },
     { id = "boat_rat_bb", kind = "boat", from = { 1413, 63.5, 38.6 }, to = { 1434, 26.1, 73.3 }, dest = "Booty Bay", where = "dockRatchet" },
     { id = "boat_bb_rat", kind = "boat", from = { 1434, 26.1, 73.3 }, to = { 1413, 63.5, 38.6 }, dest = "Ratchet", where = "dockBB" },
     -- bateau de Forever Tanaris <-> Riverglades (positions des quais approximatives)

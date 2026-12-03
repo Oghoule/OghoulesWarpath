@@ -52,8 +52,9 @@ SlashCmdList["WARPATH"] = function(msg)
     elseif cmd == "parcours" or cmd == "path" then
         -- v1.52 : parcours Bande de guerre (warband, donjons imbriques) / Eclaireur (scout, classique) ;
         -- sans argument : l'ecran de choix (UI/Choice.lua). Changer de parcours ne perd rien (tout est recalcule).
+        -- vanguard / avant-garde : nom du parcours dans Highroad (version Alliance), accepte des deux cotes
         local a = (arg or ""):lower()
-        local want = (a == "warband" or a == "bande") and "warband" or ((a == "scout" or a == "eclaireur" or a == "éclaireur") and "scout") or nil
+        local want = (a == "warband" or a == "bande" or a == "vanguard" or a == "avant-garde") and "warband" or ((a == "scout" or a == "eclaireur" or a == "éclaireur") and "scout") or nil
         if want then
             Choice.SetRoute(want)
         elseif a == "" then
@@ -349,6 +350,14 @@ end
 -- Premier lancement : courte presentation
 -- Quoi de neuf : les nouveautes depuis la derniere version que tu as vue (une fois par compte)
 local NEWS = {
+    { v = "1.60", fr = "Zeppelin Undercity <-> Grom'gol : le guide le connaît enfin. De Tirisfal vers Stranglethorn (ou l'inverse), la flèche montre la bonne tour au lieu de te faire marcher ou passer par Orgrimmar. Skyborne : sur Zephras Isle, la flèche montre le zeppelin de Thunder Bluff pour The Earthen Ring.",
+      en = "Undercity <-> Grom'gol zeppelin: the guide finally knows it. From Tirisfal to Stranglethorn (or back), the arrow points to the right tower instead of making you walk or go through Orgrimmar. Skyborne: on Zephras Isle, the arrow points to the Thunder Bluff zeppelin for The Earthen Ring." },
+    { v = "1.60", fr = "Parcours Bande de guerre : Stonetalon Mountains revient entre les Barrens et Ashenvale. Sans elle, tu arrivais à Ashenvale vers le niveau 20 au lieu de 23 (et à Hillsbrad vers 25 au lieu de 27), avec des quêtes trop dures. Les deux parcours arrivent maintenant dans chaque zone au même niveau, à 1 près. Le Cozy Sleeping Bag passe par Sun Rock Retreat dans ce guide (plus de détour par Talondeep depuis Zoram'gar).",
+      en = "Warband route: Stonetalon Mountains is back between the Barrens and Ashenvale. Without it, you reached Ashenvale around level 20 instead of 23 (and Hillsbrad around 25 instead of 27), with quests that were too hard. Both routes now reach each zone at the same level, give or take 1. The Cozy Sleeping Bag goes through Sun Rock Retreat in that guide (no more Talondeep detour from Zoram'gar)." },
+    { v = "1.60", fr = "Quêtes facultatives : une quête plus loin qui demande un niveau que tu n'as pas encore ne fait plus disparaître les étapes facultatives et les notes juste avant elle (ex. Burning Steppes : Dragonkin Menace et A Taste of Flame, sautées si tu arrivais un niveau sous Attunement to the Core).",
+      en = "Optional quests: a quest further on that needs a level you don't have yet no longer hides the optional steps and notes just before it (e.g. Burning Steppes: Dragonkin Menace and A Taste of Flame, skipped if you arrived one level below Attunement to the Core)." },
+    { v = "1.60", fr = "Quêtes perdues en route : une quête rendue « en passant » (ex. Practical Prey à Sen'jin, Raptor Horns à Ratchet) ou une remise facultative déjà faite ne fait plus sauter le guide loin devant. Avant, les quêtes à prendre entre les deux étaient perdues (ex. Kolkar, Minshina et Zalazane à Durotar). Durotar : Practical Prey se rend maintenant dès le premier passage à Sen'jin.",
+      en = "Quests lost along the way: a quest turned in \"on the way\" (e.g. Practical Prey in Sen'jin, Raptor Horns in Ratchet) or an optional turn-in already done no longer makes the guide jump far ahead. Before, the quests to pick up in between were lost (e.g. Kolkar, Minshina and Zalazane in Durotar). Durotar: Practical Prey is now turned in on your first visit to Sen'jin." },
     { v = "1.58", fr = "Warpath et Highroad installés ensemble : la version de l'autre camp dort maintenant pour de bon. Avant, une partie continuait en cachette (ex. « Victoire ! » écrit deux fois après un joueur tué, et la cinématique de niveau risquait de s'afficher deux fois).",
       en = "Warpath and Highroad installed together: the other faction's version now truly sleeps. Before, part of it kept running in the background (e.g. \"Victory!\" written twice after a player kill, and the level-up cinematic could show twice)." },
     { v = "1.59", fr = "Étapes « Monte au niveau X » : elles s'affichent de nouveau quand tu es sous ce niveau. Avant, le guide les sautait et passait à la suite, et la quête qui demandait ce niveau était repoussée à plus tard.",

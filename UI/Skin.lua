@@ -11,7 +11,7 @@ local Quartermaster = ns.Mod.Quartermaster -- v1.50 : module
 local Border, COL, Caps, Chip, ChipScale, DISPLAY, Diamond, DiamondCheck, Divider
 local FONT, FS, FadeIn, FadeOut, FlatButton, Glyph, GoldFrame, HEX, HeadButton, INNER, Layout
 local MapBar, PAD, PopupVisible, ScaleGrip, SectionHead, Shine, Spaced, Tex, TitledRule, Toast
-local WarpathName
+local WarpathName, THEME
 local Flow = ns.Mod.Flow -- v1.50 : module
 local Near = ns.Mod.Near -- v1.50 : module
 local Est = ns.Mod.Est -- v1.50 : module
@@ -33,7 +33,37 @@ COL = {
     panel = { 0.082, 0.078, 0.071 }, warn = { 0.84, 0.60, 0.40 }, edge = { 0.29, 0.25, 0.16 },
     cream = { 0.945, 0.886, 0.722 }, ink = { 0.91, 0.87, 0.78 }, dim = { 0.44, 0.39, 0.31 },
 }
--- memes teintes pour le texte du chat, des fiches et des listes (|cff..)
+-- Theme par camp (refonte 2026-12-02) : Highroad (D.FACTION = "Alliance") en bleu et or. « col » = couleurs de COL
+-- qui changent ; le reste = couleurs en dur de Choice.lua, Options.lua, Arrow.lua. Choisi une fois au chargement.
+local THEMES = {
+    Horde = {
+        gameArt = 2139059,   -- interface/framegeneral/uiframehordebackground.blp
+        choiceArt = { 0.75, 0.35, 0.3 }, choiceBase = { 0.24, 0.09, 0.08 }, choiceLit = { 1, 0.85, 0.7 },
+        choiceShade = { 0.04, 0.02, 0.02 }, choiceGem = { 0.78, 0.22, 0.18 },
+        optCard = { 0.16, 0.06, 0.05 }, optShade = { 0.06, 0.03, 0.02 },
+        arrowGem = { 0.80, 0.14, 0.18 }, arrowEdge = { 0.08, 0.05, 0.03 },
+        iconGold = { 205, 187, 142 }, iconAccent = { 214, 184, 102 },   -- icones en ligne |T..|t (0-255, Near, Options)
+    },
+    Alliance = {
+        col = {
+            bg = { 0.031, 0.043, 0.071 }, white = { 0.90, 0.92, 0.96 }, soft = { 0.70, 0.75, 0.84 },
+            gold = { 0.78, 0.66, 0.38 }, accent = { 0.90, 0.76, 0.42 }, line = { 0.24, 0.30, 0.42 },
+            faint = { 0.15, 0.19, 0.28 }, red = { 0.20, 0.42, 0.85 },   -- red = l'accent (bleu Alliance)
+            panel = { 0.051, 0.067, 0.106 }, edge = { 0.36, 0.30, 0.16 },
+            cream = { 0.96, 0.90, 0.72 }, ink = { 0.88, 0.90, 0.95 }, dim = { 0.33, 0.39, 0.52 },
+        },
+        gameArt = "Interface\\FrameGeneral\\UIFrameAllianceBackground",
+        choiceArt = { 0.45, 0.58, 0.9 }, choiceBase = { 0.07, 0.11, 0.24 }, choiceLit = { 0.75, 0.85, 1 },
+        choiceShade = { 0.02, 0.03, 0.07 }, choiceGem = { 0.22, 0.45, 0.9 },
+        optCard = { 0.06, 0.09, 0.18 }, optShade = { 0.02, 0.03, 0.07 },
+        arrowGem = { 0.25, 0.50, 1.00 }, arrowEdge = { 0.03, 0.05, 0.10 },
+        iconGold = { 212, 180, 106 }, iconAccent = { 230, 196, 107 },   -- = teintes d4b46a, e6c46b (HEX de highroad_identite.py)
+    },
+}
+THEME = THEMES[Core.D and Core.D.FACTION] or THEMES.Horde
+if THEME.col then for k, v in pairs(THEME.col) do COL[k] = v end end
+-- memes teintes pour le texte du chat, des fiches et des listes (|cff..). Highroad : remplacees a la fabrication,
+-- comme toutes les teintes |cff.. de l'addon (highroad_identite.py › HEX), pas par THEMES.
 HEX = { gold = "cdbb8e", accent = "d6b866", soft = "b5aa98", faint = "8c7f62", red = "c24a3e", green = "9cc7a8", chain = "a99cc0" }
 -- capitales espacees (le jeu n'a pas d'espacement de lettres)
 function Spaced(str)
@@ -1665,6 +1695,7 @@ do
     local M = ns.Mod.Skin
     M.Border = Border
     M.COL = COL
+    M.THEME = THEME
     M.Caps = Caps
     M.Chip = Chip
     M.ChipScale = ChipScale

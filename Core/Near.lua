@@ -25,7 +25,7 @@ local MobZonePoint, PassageKey, StepPointKey
 -- titre en couleur + une ligne par element, en retrait avec un losange
 -- icone de l'addon en ligne, teintee (r, g, b de 0 a 255)
 function InlineIcon(name, size, rgb)
-    rgb = rgb or { 205, 187, 142 }
+    rgb = rgb or Skin.THEME.iconGold   -- couleur du camp (Skin.lua, THEMES)
     return string.format("|TInterface\\AddOns\\%s\\Media\\%s:%d:%d:0:0:32:32:0:32:0:32:%d:%d:%d|t", ADDON, name, size, size, rgb[1], rgb[2], rgb[3])
 end
 function ListBlock(title, items, col, icon)
@@ -125,6 +125,12 @@ function Near.NearPick(cur)
         j = j + 1
     end
     lastPick = best
+    -- v1.60 : remise proposee « en passant », loin devant dans le guide : elle ne deplacera pas l'ancre (FindAnchor),
+    -- sinon toutes les prises d'entre deux etaient perdues (Practical Prey a Sen'jin, Raptor Horns a Ratchet)
+    if best and kind == "pass" and State.steps[best].t == "turnin" and not State.computingOther then
+        State.DB.early = State.DB.early or {}
+        for _, id in ipairs(Core.Ids(State.steps[best])) do State.DB.early[id] = true end
+    end
     if best and best ~= cur then Near.nearKind = kind; return best end
     return nil
 end
@@ -1127,7 +1133,7 @@ function FollowUpAccepts(i)
         j = Core.NextApplicable(j)
     end
     if #names == 0 then return nil end
-    return ListBlock(Core.T("thenTalk"), names, "d6b866", InlineIcon("IcoAccept", 12, { 214, 184, 102 }))
+    return ListBlock(Core.T("thenTalk"), names, "d6b866", InlineIcon("IcoAccept", 12, Skin.THEME.iconAccent))
 end
 
 -- plusieurs quetes a prendre au meme endroit : on les annonce ensemble
@@ -1148,7 +1154,7 @@ function AcceptGroup(i)
         end
     end
     if #names < 2 then return nil end
-    return ListBlock(Core.T("acceptHere"), names, "d69a66", InlineIcon("IcoAccept", 12, { 214, 184, 102 }))
+    return ListBlock(Core.T("acceptHere"), names, "d69a66", InlineIcon("IcoAccept", 12, Skin.THEME.iconAccent))
 end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Near)

@@ -139,7 +139,7 @@ CHAIN, MAXLVL, DUNGEONS, IS_DUNGEON = Core.D.CHAIN, Core.D.MAXLVL, Core.D.DUNGEO
 IS_DUNGEON_SET = IS_DUNGEON
 
 ICON = ns.MEDIA .. "Warpath64"
-VERSION = "1.59"
+VERSION = "1.60"
 MINLVL, MAIN_ORDER = Core.D.MINLVL, Core.D.MAIN_ORDER
 -- v1.41 (audit) : coche de l'addon (case cochee doree, comme les objectifs) au lieu de la coche verte du jeu
 CHECK = "|T" .. ns.MEDIA .. "BoxDone:12:12|t"
@@ -150,6 +150,10 @@ DOT = "|cff888888-|r"
 -- Langue (francais / anglais)
 ------------------------------------------------------------------
 LANG = ns.LANG
+do  -- textes de l'autre camp (Highroad : D.FACTION = "Alliance", Locale.lua › ns.LANG_CAMP) : une fois au chargement
+    local camp = ns.LANG_CAMP and ns.LANG_CAMP[Core.D.FACTION]
+    if camp then for lg, t in pairs(camp) do for k, v in pairs(t) do LANG[lg][k] = v end end end
+end
 
 function Core.Lang()
     if State.DB and State.DB.lang then return State.DB.lang end
@@ -514,11 +518,14 @@ function FindAnchor()
     local total, done, anchor = 0, 0, 0
     for i, s in ipairs(State.steps) do
         -- v1.47 : les « Rendre » d'une chaine integree ne comptent pas (rendue tot, elle ferait tout sauter)
-        if s.t == "turnin" and Applies(s) and not s.woven then
+        -- v1.60 : ni les remises facultatives (souvent deja faites ailleurs : rattrapages, quete aussi dans un autre guide)
+        if s.t == "turnin" and Applies(s) and not s.woven and not s.optional then
             total = total + 1
             local isDone = false
+            local early = State.DB.early
             for _, id in ipairs(Ids(s)) do
-                if Core.Rendue(id) and not State.DB.ignored[id] then isDone = true; break end
+                -- v1.60 : remise faite en passant (Near.NearPick) : comptee faite, mais jamais prise pour ancre
+                if Core.Rendue(id) and not State.DB.ignored[id] and not (early and early[id]) then isDone = true; break end
             end
             if isDone then
                 done = done + 1
@@ -683,6 +690,13 @@ function Core.Compute()
             -- 2026-12-02 : un palier de niveau ne saute que si l'etape suivante est vraiment faite. Sous le
             -- niveau, la prise qui le suit est justement sautee (« skip », niveau requis pas atteint) : le palier
             -- sautait alors toujours et ne s'affichait jamais.
+            -- v1.60 : une prise sautee faute de niveau (pas encore prenable) ne fait pas sauter ce qui la precede :
+            -- on regarde l'etape d'apres. Avant, Attunement to the Core (niveau 55) faisait sauter en cascade
+            -- toutes les facultatives d'avant (Dragonkin Menace, Highroad, arrivee au 54).
+            local lvl = UnitLevel("player") or 60
+            while s.t ~= "level" and j <= n and State.doneCache[j] == "skip" and State.steps[j].t == "accept" and (State.steps[j].req or 0) > lvl do
+                j = NextApplicable(j)
+            end
             if j <= n and State.doneCache[j] and (s.t ~= "level" or State.doneCache[j] == "done") then
                 State.doneCache[i] = "skip"
             end

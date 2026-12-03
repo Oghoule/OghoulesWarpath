@@ -188,7 +188,7 @@ local function BuildRouteStyle(pg)
     for k, r in ipairs({ "warband", "scout" }) do
         local c = CreateFrame("Button", nil, pg); c:SetSize(CWH, 40)
         c:SetPoint("TOPLEFT", (k - 1) * (CWH + 12), -44)
-        local cb = Tex(c, { 0.16, 0.06, 0.05 }, 1, "BACKGROUND"); cb:SetAllPoints()
+        local cb = Tex(c, K.THEME.optCard, 1, "BACKGROUND"); cb:SetAllPoints()   -- couleur du camp (Skin.lua)
         -- v1.52 (demande de l'auteur) : images de l'ecran de choix (Media/Choix*, a lui, hors Git), recadrees sur la
         -- bande des yeux, placee a droite ; version « Fx » en fondu au survol ; fondu sombre a gauche sous le texte.
         -- Seulement avec /warpath art (WarpathDropDB._artPerso) ; sinon la carte reste unie.
@@ -201,7 +201,8 @@ local function BuildRouteStyle(pg)
             local sh = c:CreateTexture(nil, "BACKGROUND", nil, 3)
             sh:SetPoint("TOPLEFT"); sh:SetPoint("BOTTOMLEFT"); sh:SetWidth(math.floor(CWH * 0.62))
             sh:SetColorTexture(1, 1, 1, 1)
-            local d0, d1 = { 0.06, 0.03, 0.02, 0.92 }, { 0.06, 0.03, 0.02, 0 }
+            local o = K.THEME.optShade
+            local d0, d1 = { o[1], o[2], o[3], 0.92 }, { o[1], o[2], o[3], 0 }
             if CreateColor and sh.SetGradient then
                 pcall(sh.SetGradient, sh, "HORIZONTAL", CreateColor(d0[1], d0[2], d0[3], d0[4]), CreateColor(d1[1], d1[2], d1[3], d1[4]))
             elseif sh.SetGradientAlpha then
@@ -783,9 +784,10 @@ local function CreateOptions()
         row(tg)
         tg:SetScript("OnEnter", function(self)
             local function ico(n, r, g, b) return string.format("|T" .. ns.MEDIA .. "%s:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t", n, r, g, b) end
+            local ac, go = K.THEME.iconAccent, K.THEME.iconGold   -- couleurs du camp (Skin.lua, THEMES)
             E.Tip():SetOwner(self, "ANCHOR_RIGHT"); E.Tip():AddLine(T("targets"))
-            E.Tip():AddLine(T("tgtLegend", ico("IcoAccept", 214, 184, 102), ico("IcoTurnin", 156, 199, 168),
-                ico("IcoDo", 205, 187, 142), "|TInterface\\Minimap\\Tracking\\FlightMaster:12|t"), 1, 1, 1, true)
+            E.Tip():AddLine(T("tgtLegend", ico("IcoAccept", ac[1], ac[2], ac[3]), ico("IcoTurnin", 156, 199, 168),
+                ico("IcoDo", go[1], go[2], go[3]), "|TInterface\\Minimap\\Tracking\\FlightMaster:12|t"), 1, 1, 1, true)
             E.Tip():Show()
         end)
     end
