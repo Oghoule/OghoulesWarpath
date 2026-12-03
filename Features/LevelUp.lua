@@ -206,7 +206,10 @@ do
         local _, cls = UnitClass and UnitClass("player")
         local cc = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
         if cc then k = { cc.r, cc.g, cc.b } end
-        return { edge = k, lvl = k, splash = { k[1] * 0.35, k[2] * 0.35, k[3] * 0.35 }, title = C.cream, sub = C.soft, stats = C.gold }
+        -- v1.62 (choix de l'auteur, apercus) : eclaboussure a la couleur du camp (rouge Horde, bleu Alliance), assombrie
+        -- (avant : couleur de la classe x 0.35)
+        local g = Skin.THEME.arrowGem
+        return { edge = k, lvl = k, splash = { g[1] * 0.55, g[2] * 0.55, g[3] * 0.55 }, title = C.cream, sub = C.soft, stats = C.gold }
     end
     local function color(t, c, a) if t.SetColorTexture then t:SetColorTexture(c[1], c[2], c[3], a or 1) end end
     local function tint(fs, c) if fs.SetTextColor then fs:SetTextColor(c[1], c[2], c[3]) end end

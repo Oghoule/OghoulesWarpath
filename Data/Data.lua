@@ -141,6 +141,11 @@ D.FACTION_NAME = { fr = "la Horde", en = "the Horde" }   -- message de veille
 D.SKY_BIT = 2 ^ 33                  -- bit de race des Skyborne de ce camp dans Questie (Alliance : 2 ^ 32)
 -- villes fermees : on y entre par la porte (Near.CityGatePoint), pas de porte entre zones (Legs.lua)
 D.WALLED = { [1454] = true, [1456] = true, [1458] = true }                       -- Orgrimmar, Thunder Bluff, Undercity
+-- v1.62 : point a atteindre avant une porte entre zones (Legs.GatePoint), du cote de sa carte : bas d'une montee...
+-- Cle = "zone a-zone b" (plus petit numero d'abord). Releve en jeu par l'auteur.
+D.GATE_VIA = {
+    ["1412-1443"] = { { 1412, 40.1, 17.6 } },   -- Mulgore -> Desolace : bas de la montee du Skywatcher Plateau
+}
 D.QM_CITIES = { [1454] = "Orgrimmar", [1456] = "Thunder Bluff", [1458] = "Undercity" } -- capitales de l'Intendance
 D.ZEP_CAPITALS = { [1454] = true, [1458] = true }   -- quetes speciales : capitales d'ou partent les zeppelins
 

@@ -605,8 +605,16 @@ end
 -- pas a vol d'oiseau a travers les murs (v1.39). Les portes sont dans D.GATES (Data.lua).
 local WALLED = ns.Data.WALLED or {}  -- Data.lua (v1.58)
 local gateFly = { key = nil, t = 0, fly = false }
+-- v1.62 : sortie de ville deja passee (haut de l'ascenseur de Thunder Bluff atteint). Le bas de l'ascenseur est
+-- encore sur la carte de la ville : sans cette memoire, la fleche renvoyait en haut (boucle), et en haut elle
+-- visait l'objectif en ligne droite a travers les montagnes. Oubliee quand tu quittes la carte de la ville.
+local cityOut = { city = nil, side = nil }
+-- Pas de limite de distance : tout le pied de la mesa est sur la carte de Thunder Bluff (meme nom de zone, et le
+-- jeu ne donne pas la hauteur : UnitPosition z = 0, verifie par l'auteur 2026-12-02). Defaut accepte : remonte en
+-- ville sans changer de carte, la fleche ne vise plus la sortie pour cette etape.
 function CityGatePoint(s, me)
     if not (s and s.m and s.x) then return nil end
+    if cityOut.city and Route.ZoneOf(me[4]) ~= cityOut.city then cityOut.city, cityOut.side = nil, nil end
     -- v1.56 : objectif sur un autre continent : la ville se quitte vers le zeppelin / bateau, pas vers l'objectif
     -- (avant : Thunder Bluff -> Westfall = l'ascenseur, sans proposer le vol vers la tour d'Orgrimmar)
     local tr = Route.TransportFor(s)
@@ -647,9 +655,18 @@ function CityGatePoint(s, me)
             local inner = (type(own) == "table" and own) or best.inner
             if inner then
                 local w = Route.WP(inner[1], inner[2], inner[3])
-                if w and w[3] == me[3] and Route.Dist(me[1], me[2], w[1], w[2]) > 12 then
-                    return { m = inner[1], x = inner[2], y = inner[3], name = Est.MAPNAME[city] or "", kind = "gate" }
-                elseif w then return nil end
+                if w and w[3] == me[3] then
+                    local di = Route.Dist(me[1], me[2], w[1], w[2])
+                    -- v1.62 : sortie atteinte : on s'en souvient jusqu'a ce que tu quittes la carte de la ville
+                    if di <= 12 then
+                        cityOut.city, cityOut.side = city, (best.z[1] == city) and best.z[2] or best.z[1]
+                    end
+                    if cityOut.city ~= city then
+                        return { m = inner[1], x = inner[2], y = inner[3], name = Est.MAPNAME[city] or "", kind = "gate" }
+                    end
+                    -- en haut de l'ascenseur : le bas ; en descendant et en bas : plus de porte (la suite = la zone dehors)
+                    if di > 12 then return nil end
+                end
             end
         end
         return { m = best.m, x = best.x, y = best.y, name = Est.MAPNAME[city] or "", kind = "gate" }
@@ -783,7 +800,10 @@ function Near.StepPoint(s)
         if not g or Route.Dist(me[1], me[2], g[1], g[2]) > 150 then return lp end
     end
     -- v1.56 : objectif dans une autre zone, loin de tout trajet pre-calcule : la porte entre les zones (col, pont)
-    local zg = Legs.GatePoint and Legs.GatePoint(s, me)
+    -- v1.62 : sortie de ville passee mais encore sur sa carte (bas de l'ascenseur) : on part de la zone dehors
+    local meZ = me
+    if cityOut.side and Route.ZoneOf(me[4]) == cityOut.city then meZ = { me[1], me[2], me[3], cityOut.side } end
+    local zg = Legs.GatePoint and Legs.GatePoint(s, meZ)
     if zg then return zg end
     return objPoint(s, me) or bossPoint(s, me) or MobZonePoint(s, me) or DungeonDoorPoint(s)
 end

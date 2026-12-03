@@ -13,6 +13,7 @@ local ZoneOf, band, optCache
 local BlizzArrowShown, CONT_FALLBACK, CanFly, EK, FLY_FACTOR, FLY_OVERHEAD, GateNodes, KALIMDOR, RIDE, UNKNOWN
 local WIND, gateKey, gateNodes, lastSample, walkCache
 local ISLANDS, SpotZone, islandWP
+local RealZone   -- v1.62
 local FLY_TIME, FLY_TALK, FLY_RUN, FlyTime, NodeKey
 
 ------------------------------------------------------------------
@@ -427,6 +428,18 @@ function SpotZone(w)
     return ZoneOf(w and w[4])
 end
 
+-- v1.62 : vraie zone (pas un continent ni le monde) ; sans reponse du jeu (tests, chargement) : oui
+local realZone = {}
+function RealZone(z)
+    if not z then return false end
+    if realZone[z] ~= nil then return realZone[z] end
+    if not (C_Map and C_Map.GetMapInfo) then return true end
+    local ok, info = pcall(C_Map.GetMapInfo, z)
+    if not (ok and info) then return true end
+    realZone[z] = (info.mapType or 3) >= 3
+    return realZone[z]
+end
+
 gateNodes, gateKey = nil, nil
 walkCache = {}
 function GateNodes()
@@ -439,7 +452,11 @@ function GateNodes()
         if w then list[#list + 1] = { w[1], w[2], w[3], z1 = g.z[1], z2 = g.z[2], c = g.cost or 0 } end
     end
     for _, g in ipairs(learned or {}) do
-        list[#list + 1] = { g[1], g[2], g[3], z1 = g[4], z2 = g[5], c = g[6] or 0 }
+        -- v1.62 : un passage appris vers le continent lui-meme (carte sans zone : bord de montagne, vol) n'est pas
+        -- une porte : tous ces points formaient une "zone" reliee en ligne droite a travers Kalimdor
+        if RealZone(g[4]) and RealZone(g[5]) then
+            list[#list + 1] = { g[1], g[2], g[3], z1 = g[4], z2 = g[5], c = g[6] or 0 }
+        end
     end
     -- v1.58 : transport sur un meme continent (bateau, tram) = deux passages relies par une "zone" a lui seul ;
     -- la traversee coute tr.cost (ou RIDE), moitie a chaque quai. Aucun pour la Horde.
@@ -504,7 +521,7 @@ function Route.LearnGates()
     local here = Route.PlayerWP()
     if not here then lastSample = nil; return end
     local z = ZoneOf(here[4])
-    if lastSample and lastSample.z ~= z and lastSample.w[3] == here[3] and not (UnitOnTaxi and UnitOnTaxi("player"))
+    if lastSample and lastSample.z ~= z and RealZone(z) and RealZone(lastSample.z) and lastSample.w[3] == here[3] and not (UnitOnTaxi and UnitOnTaxi("player"))
         and Dist(lastSample.w[1], lastSample.w[2], here[1], here[2]) < 60 then
         State.DB.gates = State.DB.gates or {}
         local mx, my = (lastSample.w[1] + here[1]) / 2, (lastSample.w[2] + here[2]) / 2

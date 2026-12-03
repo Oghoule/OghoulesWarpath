@@ -110,7 +110,8 @@ end
 -- Un vol plus rapide : pas de porte, la fleche et le conseil de vol visent l'objectif (comme CityGatePoint).
 local GATE_PASSED = 25 -- yards : porte atteinte, on vise la suivante (ou l'objectif)
 local WALLED = ns.Data.WALLED or {}  -- villes fermees (Data.lua, v1.58)
-local gateList                       -- { {monde x, monde y, continent, z1 =, z2 =, c = cout, m =, x =, y =}, ... }
+local GATE_VIA = ns.Data.GATE_VIA or {}  -- v1.62 : point avant une porte (bas d'une montee), Data.lua
+local gateList                      -- { {monde x, monde y, continent, z1 =, z2 =, c = cout, m =, x =, y =}, ... }
 local plan = {}                      -- dernier calcul : cout de chaque porte jusqu'a l'objectif, et la porte suivante
 local gateFly = { key = nil, t = 0, fly = false }
 
@@ -200,6 +201,20 @@ local function GatePoint(s, me)
     end
     pts[#pts + 1] = { g[1], g[2], s.m, s.x, s.y }
     local n = P.nodes[best]
+    -- v1.62 : point a atteindre d'abord de ton cote (bas de la montee du Skywatcher Plateau) : vise tant que tu es
+    -- plus loin de la porte que lui (15 m de marge) et pas dessus
+    local vias = GATE_VIA[math.min(n.z1, n.z2) .. "-" .. math.max(n.z1, n.z2)]
+    for _, v in ipairs(vias or {}) do
+        local w = Route.ZoneOf(v[1]) == zMe and Route.WP(v[1], v[2], v[3])
+        if w and w[3] == me[3] then
+            local dGate = Route.Dist(me[1], me[2], n[1], n[2])
+            if dGate > Route.Dist(w[1], w[2], n[1], n[2]) + 15 and Route.Dist(me[1], me[2], w[1], w[2]) > GATE_PASSED then
+                table.insert(pts, 1, { w[1], w[2], v[1], v[2], v[3] })
+                lastLeg = { pts = pts, k = 1, c = me[3], m = v[1], x = v[2], y = v[3] }
+                return { m = v[1], x = v[2], y = v[3], name = Core.T("legVia"), kind = "zgate" }
+            end
+        end
+    end
     lastLeg = { pts = pts, k = 1, c = me[3], m = n.m, x = n.x, y = n.y }
     local into = (n.z1 == zMe and n.z2) or (n.z2 == zMe and n.z1) or zTo
     -- nom de la zone dans la langue du jeu (Est.MAPNAME ne connait que quelques zones)
