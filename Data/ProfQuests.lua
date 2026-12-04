@@ -31,6 +31,7 @@ ns.ProfQuests = {
     { s = 165, m = 225, r = 40, l = 55, q = 5145, x = 1 }, -- Dragonscale Leatherworking
     { s = 165, m = 225, r = 40, l = 55, q = 5146, x = 1 }, -- Elemental Leatherworking
     { s = 165, m = 225, r = 40, l = 55, q = 5148, x = 1 }, -- Tribal Leatherworking
+    { s = 165, m = 225, r = 54, l = 57, q = 90854 }, -- Leather for Inclement Weather
     { s = 171, m = 1, r = 4, l = 6, q = 97899 }, -- Camping 101: Alchemy
     { s = 171, m = 1, r = 4, l = 6, q = 97927 }, -- Camping 101: Alchemy
     { s = 171, m = 1, r = 4, l = 6, q = 97951 }, -- Camping 101: Alchemy
@@ -56,6 +57,7 @@ ns.ProfQuests = {
     { s = 197, m = 1, r = 4, l = 6, q = 97972 }, -- Camping 101: Tailoring
     { s = 197, m = 230, r = 43, l = 50, q = 3402 }, -- The Undermarket
     { s = 197, m = 280, r = 50, l = 55, q = 6032 }, -- Sacred Cloth
+    { s = 197, m = 225, r = 54, l = 57, q = 95769 }, -- Threading a Solution
     { s = 202, m = 1, r = 4, l = 6, q = 97902 }, -- Camping 101: Engineering
     { s = 202, m = 1, r = 4, l = 6, q = 97930 }, -- Camping 101: Engineering
     { s = 202, m = 1, r = 4, l = 6, q = 97954 }, -- Camping 101: Engineering

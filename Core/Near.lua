@@ -142,19 +142,24 @@ function Near.NearTick()
     local t = GetTime and GetTime() or 0
     if t - lastTick < 2 then return end
     lastTick = t
-    if not State.steps or State.peek or State.focus or not State.baseCurrent or State.computingOther then return end
+    -- v1.62 (retour de l'auteur) : etape choisie en cliquant (focus) : le point vise (trajet a pied, grotte...)
+    -- suit quand meme ta position ; avant, il ne bougeait plus qu'au prochain evenement (fleche vers l'arriere)
+    if not State.steps or State.peek or not State.baseCurrent or State.computingOther then return end
     if Flow.DungeonLogActive() then return end
+    local shown = State.focus or State.current
     pcall(Near.CaveTrack)
     -- v1.49 : prise laissee derriere toi (StepDone) : on refait le calcul quand tu arrives pres de son PNJ
     -- ou que tu t'en eloignes (seulement les quelques prises du camp de l'ancre ou en attente de niveau)
-    for i, was in pairs(Core.heldNear) do
-        local s = State.steps[i]
-        if s and Core.NearNpc(s, was) ~= was then pcall(Flow.Advance); return end
+    if not State.focus then
+        for i, was in pairs(Core.heldNear) do
+            local s = State.steps[i]
+            if s and Core.NearNpc(s, was) ~= was then pcall(Flow.Advance); return end
+        end
     end
     local sp
     local ok, pk = pcall(function()
-        sp = Near.StepPoint(State.steps[State.current])
-        local cur = State.steps[State.current]
+        sp = Near.StepPoint(State.steps[shown])
+        local cur = State.steps[shown]
         local dp = DungeonPickup(cur)
         local td = TrainDetour(cur)
         -- v1.51 : point de passage vers le PNJ de l'entraineur / de la quete en passant (porte, grotte...)
@@ -173,6 +178,7 @@ function Near.NearTick()
         if not (okL and light) then State.lastWP = nil; Skin.Refresh(true) end
         return
     end
+    if State.focus then return end -- etape choisie par toi : on ne la change pas pour un PNJ plus proche
     local j = Near.NearPick(State.baseCurrent) or State.baseCurrent
     if j ~= State.current and State.steps[j] then
         State.current = j; State.DB.step[State.DB.guide] = State.current

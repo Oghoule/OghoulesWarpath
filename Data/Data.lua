@@ -4,14 +4,14 @@ local D = {}
 ns.Data = D
 
 D.CHAIN = {
-    Tauren = { "mulgore", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
-    Orc = { "durotar", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
-    Troll = { "durotar", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
-    Scourge = { "tirisfal", "silverpine", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
+    Tauren = { "mulgore", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
+    Orc = { "durotar", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
+    Troll = { "durotar", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
+    Scourge = { "tirisfal", "silverpine", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" },
 }
 D.CHAIN.Undead = D.CHAIN.Scourge
 -- Skyborne cote Horde (nouvelle race de Forever) : Zephras Isle, puis le meme parcours que les autres
-D.CHAIN.Skyborne = { "zephras", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" }
+D.CHAIN.Skyborne = { "zephras", "barrens", "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace", "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" }
 -- v1.52 : zones sautees par le parcours Bande de guerre (donjons imbriques), cle de guide -> true.
 -- A remplir avec le contenu du parcours (etude_donjons.md, outils) ; verifier qu'aucune quete d'une autre
 -- zone n'en depend (prerequis) avant d'en ajouter une.
@@ -33,7 +33,7 @@ D.CHAINNOTES = {
 }
 D.MAXLVL = { hyjal = 60, zephras = 12, mulgore = 11, durotar = 12, tirisfal = 11, silverpine = 16, barrens = 21,
              stonetalon = 25, ashenvale = 27, sbarrens = 28, hillsbrad = 30, needles = 33, desolace = 36,
-             dustwallow = 39, stv1 = 41, arathi = 42, shendralas = 37, riverglades = 44, badlands = 45, swamp = 45, stv2 = 46, dustwallow2 = 47, tanaris = 47, feralas = 48, hinterlands = 50, stv3 = 49, searing = 48, tanaris2 = 50, azshara = 50, ungoro = 53, felwood = 51, steppes = 54, winterspring = 58, wpl = 56, epl = 58, winterspring2 = 60, silithus = 60 }
+             dustwallow = 39, stv1 = 41, arathi = 42, shendralas = 47, riverglades = 44, badlands = 45, swamp = 45, stv2 = 46, dustwallow2 = 47, tanaris = 47, feralas = 48, hinterlands = 50, stv3 = 49, searing = 48, tanaris2 = 50, azshara = 50, ungoro = 53, felwood = 51, steppes = 54, winterspring = 58, wpl = 56, epl = 58, winterspring2 = 60, silithus = 60 }
 
 -- Donjons proposes (niveaux conseilles). name = francais, en = anglais si different (sinon « : » colle, DungeonName)
 D.DUNGEONS = {
@@ -70,10 +70,10 @@ for _, d in ipairs(D.DUNGEONS) do D.IS_DUNGEON[d.key] = d end
 
 D.MINLVL = { hyjal = 55, zephras = 1, mulgore = 1, durotar = 1, tirisfal = 1, silverpine = 11, barrens = 12,
              stonetalon = 20, ashenvale = 23, sbarrens = 25, hillsbrad = 26, needles = 29, desolace = 32,
-             dustwallow = 35, stv1 = 37, arathi = 38, shendralas = 35, riverglades = 39, badlands = 40, swamp = 41, stv2 = 40, dustwallow2 = 42, tanaris = 43, feralas = 42, hinterlands = 46, stv3 = 45, searing = 46, tanaris2 = 48, azshara = 47, ungoro = 48, felwood = 48, steppes = 50, winterspring = 55, wpl = 52, epl = 54, winterspring2 = 57, silithus = 57 }
+             dustwallow = 35, stv1 = 37, arathi = 38, shendralas = 45, riverglades = 39, badlands = 40, swamp = 41, stv2 = 40, dustwallow2 = 42, tanaris = 43, feralas = 42, hinterlands = 46, stv3 = 45, searing = 46, tanaris2 = 48, azshara = 47, ungoro = 48, felwood = 48, steppes = 50, winterspring = 55, wpl = 52, epl = 54, winterspring2 = 57, silithus = 57 }
 D.MAIN_ORDER = { "zephras", "mulgore", "durotar", "tirisfal", "silverpine", "barrens",
                  "stonetalon", "ashenvale", "sbarrens", "hillsbrad", "needles", "desolace",
-                 "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" }
+                 "dustwallow", "stv1", "arathi", "riverglades", "stv2", "dustwallow2", "shendralas", "feralas", "tanaris", "hinterlands", "searing", "azshara", "tanaris2", "ungoro", "felwood", "steppes", "wpl", "epl", "winterspring", "hyjal", "silithus" }
 
 D.KALIMDOR, D.EK = 1414, 1415
 -- Zones ajoutees par Forever : leur numero de carte est retrouve en jeu par leur nom (Core.lua, ResolveNewMaps).

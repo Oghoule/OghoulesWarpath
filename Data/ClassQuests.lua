@@ -3,6 +3,8 @@
 local _, ns = ...
 ns.ClassQuests = {
     WARRIOR = {
+        { 4, "Stalk With The Earthmother", { 76240 }, 11 },
+        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Path of Defense", { 1503 }, 10 },
         { 10, "Path of Defense", { 1822 }, 11 },
         { 20, "Trial at the Field of Giants", { 1843 }, 30 },
@@ -19,11 +21,14 @@ ns.ClassQuests = {
         { 40, "A Paladin's Steed", { 94971 }, 40 },
     },
     HUNTER = {
+        { 4, "Stalk With The Earthmother", { 76240 }, 11 },
+        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Taming the Beast", { 6081, 6089, 94050 }, 10 },
         { 10, "Taming the Beast", { 94007 }, 10 },
         { 50, "The Hunter's Charm", { 8232 }, 52 },
     },
     ROGUE = {
+        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "The Deathstalkers", { 1978 }, 13 },
         { 10, "The Shattered Hand", { 1858 }, 13 },
         { 16, "Fenwick Thatros", { 1999 }, 20 },
@@ -43,6 +48,8 @@ ns.ClassQuests = {
         { 50, "Cenarion Aid", { 8257 }, 52 },
     },
     SHAMAN = {
+        { 4, "Stalk With The Earthmother", { 76240 }, 11 },
+        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Call of Fire", { 1464 }, 13 },
         { 10, "Call of Fire", { 1527, 97257 }, 13 },
         { 20, "Call of Water", { 96, 1103 }, 23 },
@@ -70,12 +77,13 @@ ns.ClassQuests = {
         { 50, "What Niby Commands", { 7603 }, 55 },
     },
     DRUID = {
+        { 4, "Stalk With The Earthmother", { 76240 }, 11 },
+        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Body and Heart", { 6002 }, 10 },
         { 10, "The Great Ursera Spirit", { 94638 }, 10 },
         { 14, "Lessons Anew", { 6130 }, 14 },
         { 16, "A Lesson to Learn", { 31 }, 16 },
         { 20, "The Great Cat Spirit", { 98362 }, 20 },
-        { 20, "The Great Windborne Cat Spirit", { 98404 }, 20 },
         { 50, "Bloodpetal Poison", { 9053 }, 52 },
     },
 }

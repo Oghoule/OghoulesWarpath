@@ -198,6 +198,12 @@ do
                         local tt = type(e.t) == "string" and e.t:lower() or ""
                         local kk = e.u and "use" or ((tt:find("^speak") or tt:find("^talk")) and "talk") or "mob"
                         for _, k in ipairs(e.k or {}) do if not killDone(qid, k[1]) then groups[#groups + 1] = { { k[1], kk } } end end
+                        -- v1.62 : objectif « credit de mort » (objet a utiliser sur un monstre, ex. Kodo Roundup)
+                        if e.kc then
+                            local g = {}
+                            for _, id in ipairs(e.kc) do g[#g + 1] = { id, kk } end
+                            groups[#groups + 1] = g
+                        end
                         for _, d in ipairs(e.d or {}) do
                             if #d >= 7 and not itemDone(d[1], d[2]) then
                                 local rate, how = Est.DropRate(d)
