@@ -350,6 +350,8 @@ end
 -- Premier lancement : courte presentation
 -- Quoi de neuf : les nouveautes depuis la derniere version que tu as vue (une fois par compte)
 local NEWS = {
+    { v = "1.62", fr = "Parcours Bande de guerre : le sud des Barrens n'est plus sauté. Tu y fais Camp Taurajo et Bael Modan (quêtes de Mangletooth et de Gann Stonespire) ; les Crossroads et Razorfen restent au parcours Éclaireur. Tu arrives ainsi à Hillsbrad au niveau 27, comme en Éclaireur, au lieu de 25.",
+      en = "Warband route: the southern Barrens are no longer skipped. You do Camp Taurajo and Bael Modan there (Mangletooth and Gann Stonespire quests); the Crossroads and Razorfen stay in the Scout route. You now reach Hillsbrad at level 27, as in Scout, instead of 25." },
     { v = "1.62", fr = "Trajets à pied : quand l'objectif est tout près (moins de 80 m) et plus près que le trajet, la flèche y va tout droit. Avant, à Shadowprey Village, elle te faisait remonter la côte pour redescendre vers Drulzegar, parce que le trajet était prévu pour qui arrive par le haut.",
       en = "Walking routes: when the objective is very close (under 80 yards) and closer than the route, the arrow goes straight to it. Before, in Shadowprey Village, it sent you up the hill and back down to Drulzegar, because the route was meant for someone arriving from the top." },
     { v = "1.62", fr = "Desolace : Kodo Roundup a enfin ses cibles (Aged Kodo et Dying Kodo, icône « utiliser un objet »), comme toutes les quêtes où l'on utilise un objet sur un monstre. Khan Dez'hepah se rend tout de suite à Ghost Walker Post, tout près : tu prends Centaur Bounty avant l'escorte de la caravane et tu ramasses les oreilles des Kolkar en chemin.",

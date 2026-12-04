@@ -18,7 +18,7 @@ D.CHAIN.Skyborne = { "zephras", "barrens", "stonetalon", "ashenvale", "sbarrens"
 D.WARBAND_SKIP = {
     -- stonetalon : rendue a la Bande de guerre le 2026-12-02 (sans elle, Ashenvale a 20 au lieu de 23 : meme niveau
     -- que l'Eclaireur a 1 pres, decision de l'auteur ; +0,7 h sur le 1-60 au modele audit/time.lua)
-    sbarrens = true,     -- 25-27 : remplacee par Blackfathom Deeps + Razorfen Kraul ; aucune quete plus loin n'en depend
+    -- sbarrens : essai 2026-12-04, la Bande de guerre en fait un morceau (Camp Taurajo et Bael Modan, routes_2035.py)
 }
 -- v1.52 : duree d'un premier passage efficace (min, premier -> dernier monstre), pour l'estimation de l'etape
 -- « Donjon » (meme table que le simulateur audit/time.lua : BFD chronometre sur Forever, les autres d'apres les forums)
