@@ -139,7 +139,7 @@ CHAIN, MAXLVL, DUNGEONS, IS_DUNGEON = Core.D.CHAIN, Core.D.MAXLVL, Core.D.DUNGEO
 IS_DUNGEON_SET = IS_DUNGEON
 
 ICON = ns.MEDIA .. "Warpath64"
-VERSION = "1.62"
+VERSION = "1.63"
 MINLVL, MAIN_ORDER = Core.D.MINLVL, Core.D.MAIN_ORDER
 -- v1.41 (audit) : coche de l'addon (case cochee doree, comme les objectifs) au lieu de la coche verte du jeu
 CHECK = "|T" .. ns.MEDIA .. "BoxDone:12:12|t"
@@ -497,7 +497,9 @@ function Core.StepDone(i, anchor)
             for _, q in ipairs(dqo) do if State.pendingAccept[q] then ahead = true end end
             if not ahead then return "skip" end
         end
-        if i < anchor and not entered then return "skip" end
+        -- v1.62 : pas avant l'ancre si une de ses quetes est dans ton journal (Meauha : Wailing Caverns saute
+        -- avec 5 quetes sur 8 en main, une remise plus loin dans le guide servant d'ancre)
+        if i < anchor and not entered and not inLog then return "skip" end
         return false
     end
     -- entree d'un donjon : faite seulement quand tu entres vraiment dans l'instance (ou OK a la main)

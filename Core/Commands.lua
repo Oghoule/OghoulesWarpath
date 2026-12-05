@@ -204,6 +204,21 @@ SlashCmdList["WARPATH"] = function(msg)
         Core.say(Core.T("dgxPos", Est.MAPNAME[pm] or tostring(pm), px and string.format("%.1f, %.1f", px, py) or "?"))
         local spec = Est.MySpec and Est.MySpec()
         Core.say(Core.T("dgxSpec", tostring(spec or "?"), math.floor((Est.KillTime()) + 0.5)))
+        -- v1.62 : etapes « Donjon » a venir et leur etat (bouton « Prochain donjon »)
+        if State.steps then
+            local parts = {}
+            for j = (State.current or 1) + 1, #State.steps do
+                local s = State.steps[j]
+                if s.t == "dungeon" and s.dg then
+                    local st = not Core.Applies(s) and "x" or tostring(State.doneCache[j] or "-")
+                    local dq = Core.DungeonStepQuests(s.dg)
+                    local n = 0
+                    for _, q in ipairs(dq or {}) do if Core.logById[q] ~= nil then n = n + 1 end end
+                    parts[#parts + 1] = s.dg .. "@" .. j .. "=" .. st .. "(" .. n .. "/" .. #(dq or {}) .. ")"
+                end
+            end
+            Core.say(Core.T("dgxNextDg", Core.Parcours(), #parts > 0 and table.concat(parts, " ") or "-"))
+        end
         Core.say("|cff8c7f62" .. Core.T("dgxMore") .. "|r")
     elseif cmd == "diag" then
         -- version complete (/warpath diag plus) : API du jeu, talents, donnees
@@ -350,17 +365,23 @@ end
 -- Premier lancement : courte presentation
 -- Quoi de neuf : les nouveautes depuis la derniere version que tu as vue (une fois par compte)
 local NEWS = {
-    { v = "1.62", fr = "Parcours Bande de guerre : le sud des Barrens n'est plus sauté. Tu y fais Camp Taurajo et Bael Modan (quêtes de Mangletooth et de Gann Stonespire) ; les Crossroads et Razorfen restent au parcours Éclaireur. Tu arrives ainsi à Hillsbrad au niveau 27, comme en Éclaireur, au lieu de 25.",
+    { v = "1.63", fr = "Quêtes de classe et de métier proposées : la fenêtre dit maintenant de quoi parle la chaîne, pourquoi la faire (sort à apprendre, arme, ou seulement de l'XP) les sorts que tu apprends et ses récompenses, avec l'icône et la couleur de chaque objet. Survole un objet ou un sort pour voir ses stats (Maj-clic : lien dans la discussion, Ctrl-clic : cabine d'essayage). Toutes les classes, toutes les races et tous les métiers (spécialisations comprises).",
+      en = "Suggested class and profession quests: the window now says what the chain is about, why you'd do it (spell to learn, weapon, or just XP) the spells you learn and its rewards, with each item's icon and color. Hover an item or spell to see its stats (Shift-click: link in chat, Ctrl-click: dressing room). All classes, races and professions (specializations included)." },
+    { v = "1.63", fr = "Parcours Bande de guerre : bouton « Prochain donjon » dans Options > Donjons. Il dit dans la discussion quel est le prochain donjon de la zone, à quelle étape il arrive, combien d'étapes il reste avant, combien de ses quêtes tu as déjà et lesquelles il te manque.",
+      en = "Warband route: \"Next dungeon\" button in Options > Dungeons. It tells you in chat the zone's next dungeon, at which step it comes, how many steps are left before it, how many of its quests you already have and which ones you're missing." },
+    { v = "1.63", fr = "Parcours Bande de guerre : un donjon n'est plus sauté quand tu as encore ses quêtes dans ton journal. Avant, une quête rendue plus loin dans la zone faisait croire au guide que tu l'avais dépassé (Wailing Caverns sauté avec 5 quêtes sur 8 en main).",
+      en = "Warband route: a dungeon is no longer skipped while its quests are still in your log. Before, a quest turned in further along the zone made the guide think you had passed it (Wailing Caverns skipped with 5 of 8 quests in your log)." },
+    { v = "1.63", fr = "Parcours Bande de guerre : le sud des Barrens n'est plus sauté. Tu y fais Camp Taurajo et Bael Modan (quêtes de Mangletooth et de Gann Stonespire) ; les Crossroads et Razorfen restent au parcours Éclaireur. Tu arrives ainsi à Hillsbrad au niveau 27, comme en Éclaireur, au lieu de 25.",
       en = "Warband route: the southern Barrens are no longer skipped. You do Camp Taurajo and Bael Modan there (Mangletooth and Gann Stonespire quests); the Crossroads and Razorfen stay in the Scout route. You now reach Hillsbrad at level 27, as in Scout, instead of 25." },
-    { v = "1.62", fr = "Trajets à pied : quand l'objectif est tout près (moins de 80 m) et plus près que le trajet, la flèche y va tout droit. Avant, à Shadowprey Village, elle te faisait remonter la côte pour redescendre vers Drulzegar, parce que le trajet était prévu pour qui arrive par le haut.",
+    { v = "1.63", fr = "Trajets à pied : quand l'objectif est tout près (moins de 80 m) et plus près que le trajet, la flèche y va tout droit. Avant, à Shadowprey Village, elle te faisait remonter la côte pour redescendre vers Drulzegar, parce que le trajet était prévu pour qui arrive par le haut.",
       en = "Walking routes: when the objective is very close (under 80 yards) and closer than the route, the arrow goes straight to it. Before, in Shadowprey Village, it sent you up the hill and back down to Drulzegar, because the route was meant for someone arriving from the top." },
-    { v = "1.62", fr = "Desolace : Kodo Roundup a enfin ses cibles (Aged Kodo et Dying Kodo, icône « utiliser un objet »), comme toutes les quêtes où l'on utilise un objet sur un monstre. Khan Dez'hepah se rend tout de suite à Ghost Walker Post, tout près : tu prends Centaur Bounty avant l'escorte de la caravane et tu ramasses les oreilles des Kolkar en chemin.",
+    { v = "1.63", fr = "Desolace : Kodo Roundup a enfin ses cibles (Aged Kodo et Dying Kodo, icône « utiliser un objet »), comme toutes les quêtes où l'on utilise un objet sur un monstre. Khan Dez'hepah se rend tout de suite à Ghost Walker Post, tout près : tu prends Centaur Bounty avant l'escorte de la caravane et tu ramasses les oreilles des Kolkar en chemin.",
       en = "Desolace: Kodo Roundup finally has its targets (Aged Kodo and Dying Kodo, \"use an item\" icon), like every quest where you use an item on a creature. Khan Dez'hepah is turned in right away at nearby Ghost Walker Post: you pick up Centaur Bounty before the caravan escort and collect Kolkar ears along the way." },
-    { v = "1.62", fr = "The Riverglades : la flèche suit enfin les trajets à pied (contourne les falaises et les rivières) au lieu d'aller tout droit. Trajets et passages entre zones recalculés avec la dernière version de Shortest Path Forever.",
+    { v = "1.63", fr = "The Riverglades : la flèche suit enfin les trajets à pied (contourne les falaises et les rivières) au lieu d'aller tout droit. Trajets et passages entre zones recalculés avec la dernière version de Shortest Path Forever.",
       en = "The Riverglades: the arrow now follows walking routes (around cliffs and rivers) instead of going straight. Walking routes and zone passages recomputed with the latest Shortest Path Forever." },
-    { v = "1.62", fr = "Nouveau guide Shen'dralas (45-47), la zone de Forever entre Desolace et Feralas : les quêtes neutres des pylônes et du Magister, entre Dustwallow Marsh (2) et Feralas. Les chaînes des centaures Gelkis et Magram (réputation Amical) sont sautées. La flèche connaît les entrées depuis Desolace et Feralas. Zephras Isle : les étapes où il faut parler à un PNJ ne disent plus de le tuer (ex. The Anchors of Zephras).",
+    { v = "1.63", fr = "Nouveau guide Shen'dralas (45-47), la zone de Forever entre Desolace et Feralas : les quêtes neutres des pylônes et du Magister, entre Dustwallow Marsh (2) et Feralas. Les chaînes des centaures Gelkis et Magram (réputation Amical) sont sautées. La flèche connaît les entrées depuis Desolace et Feralas. Zephras Isle : les étapes où il faut parler à un PNJ ne disent plus de le tuer (ex. The Anchors of Zephras).",
       en = "New Shen'dralas guide (45-47), the Forever zone between Desolace and Feralas: the neutral pylon and Magister quests, between Dustwallow Marsh (2) and Feralas. The Gelkis and Magram centaur chains (Friendly reputation) are skipped. The arrow knows the entrances from Desolace and Feralas. Zephras Isle: steps where you talk to an NPC no longer tell you to kill it (e.g. The Anchors of Zephras)." },
-    { v = "1.62", fr = "Trajets à pied : après avoir cliqué sur une étape dans la liste, la flèche passe bien au point suivant dès que tu atteins un point du trajet (avant : elle restait sur le point dépassé et pointait vers l'arrière jusqu'au prochain monstre tué ou objet ramassé).",
+    { v = "1.63", fr = "Trajets à pied : après avoir cliqué sur une étape dans la liste, la flèche passe bien au point suivant dès que tu atteins un point du trajet (avant : elle restait sur le point dépassé et pointait vers l'arrière jusqu'au prochain monstre tué ou objet ramassé).",
       en = "Walking routes: after clicking a step in the list, the arrow now moves to the next point as soon as you reach a point of the route (before: it stayed on the point you had passed and pointed backward until the next kill or loot)." },
     { v = "1.62", fr = "Montée de niveau : la touche de peinture derrière le titre est maintenant rouge Horde (avant : couleur de ta classe, assombrie).",
       en = "Level up: the paint stroke behind the title is now Horde red (before: your class color, darkened)." },

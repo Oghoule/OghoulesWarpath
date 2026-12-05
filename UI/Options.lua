@@ -611,6 +611,14 @@ local function CreateOptions()
         local stop = FlatButton(pg, 200, 28, function() StopDungeon(); RefreshOptions() end)
         stop:SetPoint("TOPLEFT", 0, y)
         Loc(function() stop:SetLabel(Caps(T("leaveDungeon"))) end)
+        -- v1.62 : « Prochain donjon » (Bande de guerre) : dit dans la discussion a quelle etape il est
+        local nx = FlatButton(pg, 200, 28, function() local F = ns.Mod.Flow; if F.SayNextDungeon then F.SayNextDungeon() end end)
+        nx:SetPoint("TOPLEFT", 208, y)
+        Loc(function() nx:SetLabel(Caps(T("nextDgBtn"))) end)
+        nx:SetScript("OnEnter", function(self)
+            E.Tip():SetOwner(self, "ANCHOR_RIGHT"); E.Tip():AddLine(T("nextDgBtnTip"), 1, 1, 1, true); E.Tip():Show()
+        end)
+        nx:SetScript("OnLeave", function() E.Tip():Hide() end)
     end
 
     -- 3. Quetes a part (v1.52, audit des options, demande de l'auteur) : quetes de classe, quetes speciales

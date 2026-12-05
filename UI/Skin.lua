@@ -617,6 +617,16 @@ function StepPos(i)
     return math.max(1, posCache.pos[i] or 1), math.max(1, posCache.n)
 end
 
+-- v1.62 : quete vue avant l'entree du donjon (prise ou remise dehors) : pas « dedans ».
+-- A part pour ne pas depasser 200 locales dans RefreshInner (Lua 5.1).
+function Skin.DungeonSeenOutside(outside, key)
+    local g = Core.Guides[key]
+    for _, gs in ipairs(g and g.steps or {}) do
+        if gs.t == "go" then break end
+        if gs.id then for _, q in ipairs(Core.Ids(gs)) do outside[q] = true end end
+    end
+end
+
 function Skin.RefreshInner(forceWP)
     if not Core.f then return end
     SetObjRows(nil)
@@ -838,6 +848,7 @@ function Skin.RefreshInner(forceWP)
             local dq, dqo = Core.DungeonStepQuests(s.dg)
             local outside, list, have = {}, {}, 0
             for _, q in ipairs(dqo or {}) do outside[q] = true end
+            Skin.DungeonSeenOutside(outside, s.dg)
             for _, q in ipairs(dq or {}) do
                 if not Core.Rendue(q) and not State.DB.ignored[q] then
                     local inLog = Core.logById[q] ~= nil
@@ -1499,6 +1510,21 @@ do
         dlg.rule = CreateFrame("Frame", nil, dlg); dlg.rule:SetSize(340, 1); dlg.rule:SetPoint("TOP", dlg, "TOP", 0, -36)
         dlg.text = FS(dlg, 12, COL.white, FONT, "LEFT"); dlg.text:SetPoint("TOP", dlg.rule, "BOTTOM", 0, -12); dlg.text:SetWidth(340)
         if dlg.text.SetSpacing then dlg.text:SetSpacing(2) end
+        -- v1.62 : liens d'objets dans le texte (recompenses des quetes de classe) : infobulle au survol,
+        -- Maj-clic = lien dans la discussion, Ctrl-clic = cabine d'essayage (comme le jeu)
+        if dlg.SetHyperlinksEnabled then
+            dlg:SetHyperlinksEnabled(true)
+            dlg:SetScript("OnHyperlinkEnter", function(self, link)
+                if not GameTooltip then return end
+                GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+                if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:Hide(); return end
+                GameTooltip:Show()
+            end)
+            dlg:SetScript("OnHyperlinkLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            dlg:SetScript("OnHyperlinkClick", function(self, link, text)
+                if HandleModifiedItemClick then pcall(HandleModifiedItemClick, text) end
+            end)
+        end
         dlg.buttons = {}
         -- v1.46 : 4e bouton facultatif (« Voir les quetes ») : il ne ferme pas la question
         for i = 1, 4 do
@@ -1526,6 +1552,9 @@ do
     end
 
     function PopupVisible() return dlg and dlg:IsShown() or false end
+
+    -- v1.58 : cette question est-elle a l'ecran ? (pour la remettre a jour quand un objet finit de charger)
+    function Skin.PopupShowing(name) return dlg ~= nil and dlg:IsShown() and curName == name end
 
     function Skin.Popup(name, txt)
         local d = StaticPopupDialogs and StaticPopupDialogs[name]

@@ -20,7 +20,7 @@ local Est = ns.Mod.Est -- v1.50 : module
 local Route = ns.Mod.Route -- v1.50 : module
 -- v1.50 : noms propres a ce fichier (sortis de DECL, Core.lua)
 local CheckDungeonsFn, DG_LEFT_DIST, DungeonKeyForInstance, HasEvidence, StartChain, WovenCleanup, WovenReport
-local chainAskQ, chainAskSelf
+local chainAskQ, chainAskSelf, chainRetry
 
 ------------------------------------------------------------------
 -- Guides
@@ -503,6 +503,69 @@ Flow.AskChain = function(q, withSelf, kind)
     if not withSelf then add(S .. Core.T("chainSubBefore", #order) .. "|r")
     elseif label ~= e.n then add(S .. Core.T("chainSubEnds", #order, e.n) .. "|r")
     else add(S .. Core.T("chainSubN", #order) .. "|r") end
+    -- v1.62 : quete de classe ou de metier : resume, pourquoi la faire, sorts, recompenses
+    -- (ns.ClassQuestInfo / ns.ProfQuestInfo, ecrits a la main dans les outils)
+    local infoT = withSelf and ((kind == "prof") and ns.ProfQuestInfo or ns.ClassQuestInfo)
+    local info = infoT and infoT[q]
+    local missing = false
+    if info then
+        local en = Core.Lang() == "en"
+        local function pick(p) return p and (en and p[2] or p[1]) end
+        add(""); add(pick(info.s))
+        if info.w then add(""); add(G .. Core.T("chainWhy") .. "|r  " .. pick(info.w)) end
+        -- sorts appris : lien du jeu (infobulle au survol)
+        if info.sp and #info.sp > 0 then
+            local list = {}
+            for _, id in ipairs(info.sp) do
+                local name, icon, link
+                if C_Spell and C_Spell.GetSpellInfo then
+                    local ok, si = pcall(C_Spell.GetSpellInfo, id)
+                    if ok and si then name, icon = si.name, si.iconID end
+                end
+                if C_Spell and C_Spell.GetSpellLink then
+                    local ok, lk = pcall(C_Spell.GetSpellLink, id); if ok then link = lk end
+                end
+                if name then
+                    link = link or ("|cff71d5ff|Hspell:" .. id .. "|h[" .. name .. "]|h|r")
+                    list[#list + 1] = (icon and ("|T" .. icon .. ":14:14:0:0|t ") or "") .. link
+                end
+            end
+            if #list > 0 then add(""); add(G .. Core.T("chainSpells") .. "|r  " .. table.concat(list, ", ")) end
+        end
+        if info.r and #info.r > 0 then
+            local function item(id)
+                local name, link, quality, icon
+                if C_Item and C_Item.GetItemInfo then
+                    local ok, n, lk, qu, _, _, _, _, _, _, ic = pcall(C_Item.GetItemInfo, id)
+                    if ok then name, link, quality, icon = n, lk, qu, ic end
+                end
+                if not icon and C_Item and C_Item.GetItemIconByID then
+                    local ok, ic = pcall(C_Item.GetItemIconByID, id); if ok then icon = ic end
+                end
+                if not name then
+                    missing = true
+                    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+                    name = "…"
+                end
+                local ic = icon and ("|T" .. icon .. ":14:14:0:0|t ") or ""
+                -- v1.62 : le vrai lien du jeu (couleur de qualite, [nom]) : infobulle des stats au survol (Skin.Popup)
+                if link then return ic .. link end
+                local col = ITEM_QUALITY_COLORS and quality and ITEM_QUALITY_COLORS[quality]
+                local hex = col and col.hex or "|cffffffff"
+                return ic .. hex .. name .. "|r"
+            end
+            add(""); add(G .. Core.T("chainRewards") .. "|r")
+            for _, r in ipairs(info.r) do
+                if type(r) == "table" then
+                    local alts = {}
+                    for _, id in ipairs(r) do alts[#alts + 1] = item(id) end
+                    add(" • " .. S .. Core.T("chainChoice") .. "|r " .. table.concat(alts, S .. " " .. Core.T("chainOr") .. " |r"))
+                else
+                    add(" • " .. item(r))
+                end
+            end
+        end
+    end
     add("")
     add(G .. Core.T("chainTime") .. "|r  ~" .. math.max(1, math.floor(est.secs / 60 + 0.5)) .. " min")
     add(G .. Core.T("chainXP") .. "|r  ~" .. round(est.xp) .. "  " .. S .. Core.T("chainPerHour", round(est.perHour)) .. "|r")
@@ -520,8 +583,17 @@ Flow.AskChain = function(q, withSelf, kind)
             add(" • " .. dr.name .. " " .. S .. "— " .. how .. "|r")
         end
     end
-    add(""); add(F .. Core.T("chainSteps") .. " " .. table.concat(names, " › ") .. "|r")
+    -- les etapes (souvent le meme nom repete) seulement sans resume
+    if not info then add(""); add(F .. Core.T("chainSteps") .. " " .. table.concat(names, " › ") .. "|r") end
     local txt = table.concat(lines, "\n")
+    -- un objet pas encore charge par le jeu : on remet la fenetre a jour une fois, si elle est encore la
+    if missing and not chainRetry and C_Timer and C_Timer.After then
+        chainRetry = true
+        C_Timer.After(0.7, function()
+            if chainAskQ == q and Skin.PopupShowing and Skin.PopupShowing("WARPATH_CHAIN") then Flow.AskChain(q, withSelf, kind) end
+            chainRetry = nil
+        end)
+    end
     chainAskQ, chainAskSelf = q, withSelf
     StaticPopupDialogs["WARPATH_CHAIN"] = StaticPopupDialogs["WARPATH_CHAIN"] or {
         text = "%s", button1 = "OK", button2 = "Non", timeout = 0, whileDead = true, hideOnEscape = true,
@@ -759,6 +831,64 @@ function DungeonReqText(key)
     if n == 0 then return "" end
     if need > 0 then return Core.T(n == 1 and "dReqWait1" or "dReqWait", now, n, need) end
     return Core.T(n == 1 and "dReqAll1" or "dReqAll", n)
+end
+
+-- v1.58 : prochain donjon du parcours Bande de guerre dans le guide de la zone, apres l'etape « from » :
+-- j (index de l'etape « Donjon »), cle, nombre d'etapes a faire avant, quetes du 1er passage en main / restantes,
+-- et leur liste { id, have, outside }. nil si aucun donjon a venir (fait ou saute) dans cette zone.
+function Flow.NextDungeon(from)
+    local steps = State.steps
+    if not steps or Core.Parcours() ~= "warband" then return nil end
+    local before = 0
+    for j = (from or 1) + 1, #steps do
+        local s = steps[j]
+        if Core.Applies(s) and not State.doneCache[j] then
+            if s.t == "dungeon" and s.dg then
+                local dq, dqo = Core.DungeonStepQuests(s.dg)
+                local outside, list, have = {}, {}, 0
+                for _, q in ipairs(dqo or {}) do outside[q] = true end
+                -- une quete vue avant l'entree (prise ou remise dehors, ex. Apothecary Zamah) n'est pas « prise dedans »
+                local g = Core.Guides[s.dg]
+                for _, gs in ipairs(g and g.steps or {}) do
+                    if gs.t == "go" then break end
+                    if gs.id then for _, q in ipairs(Core.Ids(gs)) do outside[q] = true end end
+                end
+                for _, q in ipairs(dq or {}) do
+                    if not Core.Rendue(q) and not State.DB.ignored[q] then
+                        local inLog = Core.logById[q] ~= nil
+                        if inLog then have = have + 1 end
+                        list[#list + 1] = { id = q, have = inLog, outside = outside[q] }
+                    end
+                end
+                return j, s.dg, before, have, #list, list
+            end
+            before = before + 1
+        end
+    end
+    return nil
+end
+
+-- v1.62 : bouton « Prochain donjon » (Options > Donjons) : le dit dans la discussion. Numero d'etape compte
+-- comme « Etape x / y » de la fenetre (seulement les etapes pour toi).
+function Flow.SayNextDungeon()
+    if Core.Parcours() ~= "warband" then Core.say(Core.T("nextDgScout"), true); return end
+    if not State.steps or Core.IS_DUNGEON[State.DB.guide] then Core.say(Core.T("nextDgNone"), true); return end
+    local j, key, before, have, total, list = Flow.NextDungeon(State.current)
+    if not j then Core.say(Core.T("nextDgNone"), true); return end
+    local pos = 0
+    for k = 1, j do if Core.Applies(State.steps[k]) then pos = pos + 1 end end
+    Core.say(Core.T("nextDgSay", DungeonName(key), pos, before), true)
+    if total == 0 then return end
+    local take, inside = {}, {}
+    for _, q in ipairs(list) do
+        if not q.have then
+            local nm = (Core.QuestTitle and Core.QuestTitle(q.id)) or (Est.EST[q.id] and Est.EST[q.id].n) or tostring(q.id)
+            if q.outside then take[#take + 1] = nm else inside[#inside + 1] = nm end
+        end
+    end
+    Core.say("   " .. Core.T("nextDgHave", have, total), true)
+    if #take > 0 then Core.say("   " .. Core.T("nextDgTake", table.concat(take, ", ")), true) end
+    if #inside > 0 then Core.say("   " .. Core.T("nextDgInside", table.concat(inside, ", ")), true) end
 end
 
 -- v1.42 : niveau ideal d'un donjon, tire du guide (quetes non optionnelles) : le plus haut entre le niveau
