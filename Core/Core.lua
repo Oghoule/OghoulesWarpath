@@ -523,15 +523,19 @@ function FindAnchor()
         -- v1.60 : ni les remises facultatives (souvent deja faites ailleurs : rattrapages, quete aussi dans un autre guide)
         if s.t == "turnin" and Applies(s) and not s.woven and not s.optional then
             total = total + 1
-            local isDone = false
+            local isDone, allDone = false, true
             local early = State.DB.early
             for _, id in ipairs(Ids(s)) do
                 -- v1.60 : remise faite en passant (Near.NearPick) : comptee faite, mais jamais prise pour ancre
-                if Core.Rendue(id) and not State.DB.ignored[id] and not (early and early[id]) then isDone = true; break end
+                if Core.Rendue(id) and not State.DB.ignored[id] and not (early and early[id]) then isDone = true end
+                if not Core.Rendue(id) and not State.DB.ignored[id] then allDone = false end
             end
             if isDone then
                 done = done + 1
-                if done >= 3 and done * 2 >= total then anchor = i end
+                -- v1.64 : une remise groupee n'est l'ancre que si toutes ses quetes sont rendues (Pinotte :
+                -- The Longwalkers rendue tot a Cairne -> l'etape [775, 98430, 99082] de Thunder Bluff servait
+                -- d'ancre et toutes les prises d'avant, dont A Sacred Burial, etaient « laissees derriere »)
+                if allDone and done >= 3 and done * 2 >= total then anchor = i end
             end
         end
     end
