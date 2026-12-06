@@ -139,7 +139,7 @@ CHAIN, MAXLVL, DUNGEONS, IS_DUNGEON = Core.D.CHAIN, Core.D.MAXLVL, Core.D.DUNGEO
 IS_DUNGEON_SET = IS_DUNGEON
 
 ICON = ns.MEDIA .. "Warpath64"
-VERSION = "1.63"
+VERSION = "1.64"
 MINLVL, MAIN_ORDER = Core.D.MINLVL, Core.D.MAIN_ORDER
 -- v1.41 (audit) : coche de l'addon (case cochee doree, comme les objectifs) au lieu de la coche verte du jeu
 CHECK = "|T" .. ns.MEDIA .. "BoxDone:12:12|t"
