@@ -21,6 +21,7 @@ local Group = ns.Mod.Group -- v1.53 : pastilles du mode equipe
 local DungeonLogHide, DungeonLogRender, DungeonLore, FIXED_H, MAPBAR, MIN_H, SKIP_ICON, STEP_ICON
 local STEP_TINT, SetChain, SetHeader, SetObjRows, SetRoute, SetSkip, SetUpcoming, SplitPlace, adviceArgs
 local advicePos, adviceT, autoGoBusy, lightCtx, StepPos
+local FONTS, FONT_BASE = {}, {}   -- v1.65 : taille du texte
 
 ------------------------------------------------------------------
 -- Habillage "cinematique" : noir, filets fins, losanges, capitales espacees
@@ -32,6 +33,8 @@ COL = {
     faint = { 0.23, 0.21, 0.17 }, red = { 0.62, 0.16, 0.16 }, green = { 0.61, 0.78, 0.66 },
     panel = { 0.082, 0.078, 0.071 }, warn = { 0.84, 0.60, 0.40 }, edge = { 0.29, 0.25, 0.16 },
     cream = { 0.945, 0.886, 0.722 }, ink = { 0.91, 0.87, 0.78 }, dim = { 0.44, 0.39, 0.31 },
+    -- v1.65 : aperçu (< >) en violet, meme teinte dans Highroad (le bleu y est deja l'accent)
+    peek = { 0.61, 0.42, 0.84 }, peekBg = { 0.14, 0.10, 0.22 }, peekText = { 0.88, 0.82, 1 },
 }
 -- Theme par camp (refonte 2026-12-02) : Highroad (D.FACTION = "Alliance") en bleu et or. « col » = couleurs de COL
 -- qui changent ; le reste = couleurs en dur de Choice.lua, Options.lua, Arrow.lua. Choisi une fois au chargement.
@@ -79,7 +82,32 @@ function FS(parent, size, col, font, justify, layer)
     if fs.SetTextColor then fs:SetTextColor(col[1], col[2], col[3]) end
     if fs.SetJustifyH then fs:SetJustifyH(justify or "LEFT") end
     if fs.SetShadowOffset then fs:SetShadowOffset(1, -1); fs:SetShadowColor(0, 0, 0, 0.9) end
+    FONTS[#FONTS + 1] = fs   -- (taille du texte du guide, Skin.SetTextScale)
     return fs
+end
+-- v1.65 (audit UI) : taille du texte de la fenetre du guide (et du mode compact), sans changer la taille de la
+-- fenetre. Seulement les textes dont un parent est la fenetre du guide. Taille de base lue au 1er reglage
+-- (apres les SetFont faits a la creation des boutons).
+function Skin.SetTextScale(k)
+    k = math.max(0.85, math.min(1.3, tonumber(k) or 1))
+    local root = Core.f
+    if not root then return end
+    for _, fs in ipairs(FONTS) do
+        local p, inGuide = fs.GetParent and fs:GetParent(), false
+        for _ = 1, 6 do
+            if not p then break end
+            if p == root then inGuide = true; break end
+            p = p.GetParent and p:GetParent()
+        end
+        if inGuide and fs.GetFont and fs.SetFont then
+            local font, size, flags = fs:GetFont()
+            if font and size then
+                FONT_BASE[fs] = FONT_BASE[fs] or size
+                fs:SetFont(font, math.floor(FONT_BASE[fs] * k + 0.5), flags or "")
+            end
+        end
+    end
+    if Skin.Refresh then pcall(Skin.Refresh) end
 end
 function Tex(parent, col, a, layer)
     local t = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -284,7 +312,7 @@ function SetUpcoming(items, passed)
     end
     if Core.f.passed then
         Core.f.passed:SetText((passed or 0) > 0 and Core.T("passedN", passed) or "")
-        Core.f.passed:SetShown((passed or 0) > 0 and #items > 0 and not hidden)
+        Core.f.passed:Hide()   -- v1.65 (audit UI) : « + N etape(s) passee(s) » retire (bruit)
     end
 end
 
@@ -298,6 +326,12 @@ function Layout()
         y = y - h - (gap or 0)
     end
     local function sh(fs, min) local h = fs.GetStringHeight and fs:GetStringHeight(); return (type(h) == "number" and h > 0) and h or (min or 12) end
+    -- v1.65 : « revenir a l'etape actuelle » (bandeau violet pendant un apercu) tout en haut, sous l'en-tete
+    local nb = Core.f.nowBtn
+    if nb and nb:IsShown() then
+        nb:ClearAllPoints(); nb:SetPoint("TOPLEFT", Core.f, "TOPLEFT", PAD, y + 18)
+        y = y - 26
+    end
     if Core.f.name then Core.f.name:Hide() end
     if Core.f.div then Core.f.div:Hide() end
     if Core.f.progBg then put(Core.f.progBg, 3, 18) end
@@ -327,9 +361,11 @@ function Layout()
     if Core.f.qsub and Core.f.qsub:IsShown() then Core.f.qsub:SetWidth(bw); put(Core.f.qsub, sh(Core.f.qsub, 12), 0, bx) end
     if badge and (top - y) < 46 then y = top - 46 end
     y = y - 18
+    local act = rawget(Core.f, "action")
+    if act and act:IsShown() then put(act, sh(act, 16), 10) end
     if Core.f.dest and Core.f.dest:IsShown() then
-        -- hauteur selon le lieu (1 ou 2 lignes) et la ligne de precision
-        local dh = math.max(34, 18 + sh(Core.f.destName, 12) + (Core.f.coord:IsShown() and 15 or 0))
+        -- hauteur selon le lieu (1 ou 2 lignes) et les lignes de precision (v1.65 : jusqu'a 3, « Aussi ici »)
+        local dh = math.max(34, 18 + sh(Core.f.destName, 12) + (Core.f.coord:IsShown() and (sh(Core.f.coord, 10) + 5) or 0))
         Core.f.dest:SetHeight(dh); put(Core.f.dest, dh, 18)
     end
     local any = false
@@ -371,22 +407,18 @@ function Layout()
         y = y - 8
     end
     -- v1.41 (audit, proposition A) : chaine et quetes bloquees ne prennent plus de ligne : deux pastilles a droite
-    -- de la ligne du type d'etape. Les anciennes lignes gardent leur logique (etat, clic) mais restent invisibles.
-    for _, b in ipairs({ Core.f.chainBtn, Core.f.lockBtn }) do
-        if b.SetAlpha then b:SetAlpha(0) end
-        if b.EnableMouse then b:EnableMouse(false) end
-    end
+    -- de la ligne du type d'etape (v1.65 : elles portent seules la logique, UI/Window.lua).
     local cc, cl = rawget(Core.f, "chipChain"), rawget(Core.f, "chipLock")
     if cc and cl then
-        local ch = Core.f.chainBtn:IsShown() and Core.f.chainInfo
+        local ch = State.chainInfo
         cc:SetShown(ch and true or false)
         if ch then
-            cc.fs:SetText(ch.pos .. "/" .. ch.len); cc:SetWidth(22 + (cc.fs.GetStringWidth and cc.fs:GetStringWidth() or 18))
+            cc.fs:SetText(Core.T("chipChain", ch.pos, ch.len)); cc:SetWidth(22 + (cc.fs.GetStringWidth and cc.fs:GetStringWidth() or 18))
             cc.tipText = Core.T("chainLine", ch.pos, ch.len)
         end
-        local nl = Core.f.lockBtn:IsShown() and #(Core.f.lockBtn.list or {}) or 0
+        local nl = #(State.lockList or {})
         cl:SetShown(nl > 0)
-        if nl > 0 then cl.fs:SetText(tostring(nl)); cl:SetWidth(22 + (cl.fs.GetStringWidth and cl.fs:GetStringWidth() or 8)) end
+        if nl > 0 then cl.fs:SetText(Core.T("chipLock", nl)); cl:SetWidth(22 + (cl.fs.GetStringWidth and cl.fs:GetStringWidth() or 8)) end
         cl:ClearAllPoints(); cl:SetPoint("RIGHT", Core.f.kindRow, "RIGHT", 0, 0)
         cc:ClearAllPoints(); cc:SetPoint("RIGHT", nl > 0 and cl or Core.f.kindRow, nl > 0 and "LEFT" or "RIGHT", nl > 0 and -5 or 0, 0)
         -- le texte du type d'etape s'arrete avant les pastilles
@@ -394,7 +426,6 @@ function Layout()
         if Core.f.kind.SetWidth then Core.f.kind:SetWidth(math.max(40, bw - cw)) end
     end
     if Core.f.caveBtn and Core.f.caveBtn:IsShown() then put(Core.f.caveBtn, 18, 14) end
-    if Core.f.nowBtn and Core.f.nowBtn:IsShown() then put(Core.f.nowBtn, 24, 14) end
     if Core.f.advice and Core.f.advice:IsShown() then
         local ah = math.max(16, (Core.f.advice.label.GetStringHeight and Core.f.advice.label:GetStringHeight() or 12) + 4)
         Core.f.advice:SetHeight(ah); put(Core.f.advice, ah, 14)
@@ -451,6 +482,53 @@ function SetRoute(legs)
     end
 end
 
+-- v1.65 (audit UI) : apercu (< >) en violet : contour, barre, liseré du lieu et bandeau du haut. Impossible de
+-- confondre avec l'etape reelle. Une etape cliquee (State.focus) garde les couleurs normales : la fleche la suit.
+local function PeekStyle(on)
+    local c = on and COL.peek or COL.line
+    for _, t in ipairs(rawget(Core.f, "edges") or {}) do if t.SetColorTexture then t:SetColorTexture(c[1], c[2], c[3], on and 1 or 0.8) end end
+    local a = on and COL.peek or COL.red
+    if Core.f.progFill and Core.f.progFill.SetColorTexture then Core.f.progFill:SetColorTexture(a[1], a[2], a[3], 1) end
+    local db = Core.f.dest and rawget(Core.f.dest, "bar")
+    if db and db.SetColorTexture then db:SetColorTexture(a[1], a[2], a[3], 1) end
+    local nb = Core.f.nowBtn
+    if nb then
+        local bg, tc = on and COL.peekBg or COL.accent, on and COL.peekText or COL.accent
+        if nb.bg and nb.bg.SetColorTexture then nb.bg:SetColorTexture(bg[1], bg[2], bg[3], on and 1 or 0.10) end
+        if nb.label.SetTextColor then nb.label:SetTextColor(tc[1], tc[2], tc[3]) end
+        if nb.gem and nb.gem.SetStyle then nb.gem:SetStyle(on and COL.peek or COL.accent) end
+    end
+end
+-- (fonctions a part pour ne pas depasser 200 locales dans la fonction d'affichage, Lua 5.1)
+-- bandeau d'apercu : true si on est en apercu (le texte « revenir » normal est alors remplace)
+local function PeekBanner(away)
+    local on = (State.peek and away) and true or false
+    PeekStyle(on)
+    if on then
+        local a, b = StepPos(State.peek)
+        Core.f.nowBtn.label:SetText(Core.T("peekBanner", a .. "/" .. b, (StepPos(State.current))))
+    end
+    return on
+end
+-- prise deja annoncee dans la case du PNJ (« Aussi ici ») : pas repetee dans « A suivre »
+local function AlsoDup(t)
+    local aset = rawget(Core.f, "alsoSet")
+    if not (aset and t.t == "accept") then return false end
+    for _, q in ipairs(Core.Ids(t)) do if not aset[q] then return false end end
+    return true
+end
+-- case du PNJ : « Aussi ici » sous le lieu, et ligne d'action « Parle a X » au-dessus ; renvoie la precision
+local function DestExtras(extra, nm, s, lead, plain)
+    local ah = plain and rawget(Core.f, "alsoHere") or nil
+    if ah then extra = (extra and extra ~= "" and (extra .. "\n") or "") .. "|cffd69a66" .. ah .. "|r" end
+    local act = rawget(Core.f, "action")
+    if act then
+        local who = (plain and lead and lead ~= "" and (s.t == "accept" or s.t == "turnin") and nm ~= "") and nm or nil
+        act:SetText(who and Core.T("actTalk", who) or ""); act:SetShown(who ~= nil)
+    end
+    return extra
+end
+
 -- v1.41 (audit) : le bouton du bas change de role selon l'etape ; une icone de l'addon devant le mot le montre
 SKIP_ICON = { ok = "IcoOk", ignore = "IcoSkip", dgBack = "IcoTurnin", restore = "IcoUndo", dgExit = "IcoTurnin" }
 function SetSkip(key)
@@ -465,19 +543,7 @@ function SetSkip(key)
 end
 
 function SetChain(ch)
-    Core.f.chainInfo = ch   -- (lu par la pastille de chaine, Layout)
-    if not ch then Core.f.chainBtn:Hide(); return end
-    Core.f.chainBtn.label:SetText(Core.T("chainLine", ch.pos, ch.len))
-    for k = 1, 10 do
-        local g = Core.f.chainBtn.gems[k]
-        if ch.len <= 10 and k <= ch.len then
-            g:SetStyle(k < ch.pos and COL.accent or (k == ch.pos and COL.white or COL.line), k > ch.pos)
-            g:Show()
-        else
-            g:Hide()
-        end
-    end
-    Core.f.chainBtn:Show()
+    State.chainInfo = ch   -- (lu par la pastille de chaine, Layout)
 end
 
 function Skin.UpdateDistance()
@@ -570,6 +636,9 @@ function SetHeader(zone, right, frac)
     local aw = Core.f.title.GetWidth and Core.f.title:GetWidth()
     if type(sw) == "number" and type(aw) == "number" and aw > 0 and sw > aw then Core.f.title:SetText(Core.Upper(zone or "")) end
     if Core.f.stepNo then Core.f.stepNo:SetText(right or "") end
+    -- v1.65 : < > en haut seulement quand il y a un numero d'etape
+    local np, nn = rawget(Core.f, "navPrev"), rawget(Core.f, "navNext")
+    if np and nn then local on = (right or "") ~= ""; np:SetShown(on); nn:SetShown(on) end
     -- v1.52 (audit) : parcours choisi, a gauche au-dessus de la barre (Window.lua, f.routeBtn)
     local rb = rawget(Core.f, "routeBtn")
     if rb then
@@ -599,6 +668,10 @@ function SplitPlace(txt)
         local i = txt:find(sep, 1, true)
         if i and i > 1 then return txt:sub(1, i - 1), txt:sub(i + #sep) end
     end
+    -- v1.65 (audit UI) : « Nom, sur la frontiere ... » : le nom seul sur la 1re ligne, le reste dessous
+    -- (avant : tout sur une ligne, coupe avec « … »). Seulement si le nom est court.
+    local c = txt:find(", ", 1, true)
+    if c and c > 1 and c <= 34 then return txt:sub(1, c - 1), txt:sub(c + 2) end
     return txt, nil
 end
 -- v1.52 (audit) : « Etape x / y » et la barre ne comptent que les etapes pour toi (parcours, classe, race) ;
@@ -648,6 +721,7 @@ function Skin.RefreshInner(forceWP)
     end
     local n = #State.steps
     if not State.peek and not State.focus and Flow.DungeonLogActive() then
+        PeekStyle(false)
         DungeonLogRender()
         if ns.UI and ns.UI.RefreshOptions then ns.UI.RefreshOptions() end
         return
@@ -657,9 +731,12 @@ function Skin.RefreshInner(forceWP)
     local i = State.peek or State.focus or State.current
     if Core.f.nowBtn then
         local away = (State.peek or State.focus) and State.steps[State.current] and (State.peek or State.focus) ~= State.current
-        if away then Core.f.nowBtn.label:SetText(Core.T("backNow", (StepPos(State.current)),(Core.QName(State.steps[State.current]) and Core.QName(State.steps[State.current]) ~= "") and Core.QName(State.steps[State.current]) or (Core.StepText(State.steps[State.current]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):sub(1, 32) .. "…"))) end
+        if PeekBanner(away) then
+            -- (bandeau d'apercu deja ecrit)
+        elseif away then Core.f.nowBtn.label:SetText(Core.T("backNow",(StepPos(State.current)),(Core.QName(State.steps[State.current]) and Core.QName(State.steps[State.current]) ~= "") and Core.QName(State.steps[State.current]) or (Core.StepText(State.steps[State.current]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):sub(1, 32) .. "…"))) end
         Core.f.nowBtn:SetShown(away and true or false)
     end
+    if rawget(Core.f, "action") then Core.f.action:Hide() end   -- (remontree plus bas si l'etape a un PNJ)
     local s = State.steps[i]
     if not s then
         SetHeader(Core.Title(State.G), Core.T("finished"), 1)
@@ -911,6 +988,7 @@ function Skin.RefreshInner(forceWP)
         -- quetes pas encore prises faute de niveau, quetes laissees pour plus tard, et la suite
         -- v1.52 (audit C) : ce qui n'est pas a faire tout de suite va dans « Autour de toi » (replie par defaut)
         local around = {}
+        Core.f.alsoHere, Core.f.alsoSet = nil, nil
         if not State.peek then
             local lw = Near.LevelWaitLines and Near.LevelWaitLines(s) or {}
             if #lw > 0 then around[#around + 1] = Near.ListBlock(Core.T("lvlWaitHdr"), lw, "d69a66") end
@@ -918,8 +996,8 @@ function Skin.RefreshInner(forceWP)
             if hn then around[#around + 1] = hn end
             local tg = Near.TurninGroup and Near.TurninGroup(i)
             if tg then body = tg .. "\n\n" .. body end
-            local ag = Near.AcceptGroup and Near.AcceptGroup(i)
-            if ag then body = ag .. "\n\n" .. body end
+            -- v1.65 : « Aussi ici » va dans la case du PNJ (sous le lieu), plus dans le texte
+            if Near.AcceptGroup then Core.f.alsoHere, Core.f.alsoSet = Near.AcceptGroup(i) end
             local fu = Near.FollowUpAccepts and Near.FollowUpAccepts(i)
             if fu then body = body .. "\n\n" .. fu end
             local ow = Near.OnTheWay and Near.OnTheWay(i)
@@ -1000,6 +1078,9 @@ function Skin.RefreshInner(forceWP)
             elseif sp and sp.kind == "enter" then extra = Core.T("caveEnter") elseif sp and sp.kind == "exit" then extra = Core.T("caveExit"):lower() end
             if fl then nm, extra = fl.from.name, Core.T("flight") .. " > " .. fl.to.name
             elseif tr then nm, extra = Est.MAPNAME[tr.from[1]] or nm, Core.T(Route.TrKey(tr):lower()) .. " > " .. tr.dest end
+            -- v1.65 (audit UI) : autres quetes a prendre chez ce PNJ, sous le lieu (avant : liste dans le texte)
+            -- et ligne d'action en gros au-dessus de la case : « Parle a X » (prendre / rendre aupres d'un PNJ)
+            extra = DestExtras(extra, nm, s, lead, not det and not fl and not tr and not sp)
             if Core.f.destName then Core.f.destName:SetText(nm ~= "" and nm or (Est.MAPNAME[first.m] or "")) end
             local cx, cy = first.x, first.y
             if fl then cx, cy = fl.from.x, fl.from.y elseif tr then cx, cy = tr.from[2], tr.from[3] end
@@ -1049,7 +1130,10 @@ function Skin.RefreshInner(forceWP)
         for _, j in ipairs(seq) do
             if #items >= 4 then break end
             local t = State.steps[j]
-            if State.doneCache[j] then
+            -- v1.65 : prise deja annoncee dans la case du PNJ (« Aussi ici ») : pas repetee ici
+            if AlsoDup(t) then
+                -- (rien)
+            elseif State.doneCache[j] then
                 passed = passed + 1
             else
                 local nm = Core.QName(t) or Core.StepText(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):sub(1, 45)
@@ -1075,7 +1159,7 @@ function Skin.RefreshInner(forceWP)
                 if Core.Applies(State.steps[j]) and not State.doneCache[j] then firstTodo = j; break end
             end
         end
-        Core.f.chainBtn.target = (firstTodo and firstTodo ~= i) and firstTodo or nil
+        State.chainTarget = (firstTodo and firstTodo ~= i) and firstTodo or nil
         SetChain(ch)
         if not State.peek and not State.focus and State.DB.dgOut and State.DB.dgOut[State.DB.guide] and Flow.InDgInstance() then
             SetSkip("dgBack")
@@ -1086,19 +1170,7 @@ function Skin.RefreshInner(forceWP)
             SetSkip((s.t == "note" or s.t == "go" or s.t == "level" or s.t == "dungeon") and "ok" or "ignore")
         end
         -- quete sautee faute de prerequis : on la montre, cliquable
-        local locks = (not State.peek) and Est.LockCandidates() or {}
-        Core.f.lockBtn.list = locks
-        local li = locks[1]
-        if li then
-            local need = Est.ChainFor(State.steps[li].id) or {}
-            Core.f.lockBtn.idx = li
-            Core.f.lockBtn.label:SetText("|cffd69a66" .. Core.T("lockLine", Core.QName(State.steps[li]) or "?") .. "|r  |cff8c7f62"
-                .. Core.T("lockNeed", #need) .. (#locks > 1 and ("  (+" .. (#locks - 1) .. ")") or "") .. "|r")
-            Core.f.lockBtn:Show()
-        else
-            Core.f.lockBtn.idx = nil
-            Core.f.lockBtn:Hide()
-        end
+        State.lockList = (not State.peek) and Est.LockCandidates() or {}
         -- conseil : journal plein, pierre de foyer
         local adv = (not State.peek) and Hearth.Advice and Hearth.Advice(i, g) or nil
         Skin.currentAdvice = adv
@@ -1692,7 +1764,7 @@ function DungeonLogRender()
     SetHeader(zone, Core.T("dgCount", done, nq), nq > 0 and done / nq or 0)
     if Core.f.badge then Core.f.badge:Hide(); Core.f.qsub:Hide(); Core.f.dest:Hide() end
     Core.f.kind:SetText("|cffcdbb8e" .. Caps(Core.T("dgLog")) .. "|r"); Core.f.kind:Show(); Core.f.dist:SetText("")
-    Core.f.qtitle:Hide(); Core.f.text:SetText("|cffd69a66" .. Core.T("dgGroup") .. "|r"); Core.f.text:Show(); SetRoute({}); Core.f.coord:Hide(); Core.f.chainBtn:Hide(); Core.f.lockBtn:Hide()
+    Core.f.qtitle:Hide(); Core.f.text:SetText("|cffd69a66" .. Core.T("dgGroup") .. "|r"); Core.f.text:Show(); SetRoute({}); Core.f.coord:Hide(); State.chainInfo = nil; State.lockList = nil
     if Core.f.caveBtn then Core.f.caveBtn:Hide() end
     if Core.f.nowBtn then Core.f.nowBtn:Hide() end
     if Core.f.advice then Core.f.advice:Hide() end

@@ -46,7 +46,7 @@ function SetRoute(want, quiet)
     State.DB.routeChosen = true
     if not quiet then
         local name = Core.T(want == "warband" and "routeWarband" or "routeScout")
-        Core.say(Core.T("routeSet", name))
+        Core.say(Core.T("routeSet", name), true)
         Core.say(Core.T(want == "warband" and "routeWarbandTip" or "routeScoutTip"))
     end
     State.lastWP = nil

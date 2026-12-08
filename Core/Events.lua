@@ -78,7 +78,7 @@ function Events.OnEvent(self, event, ...)
             if not State.DB.asleepSaid then
                 State.DB.asleepSaid = true
                 local n = Core.D.FACTION_NAME or {}
-                Core.say(Core.T("asleep", (Core.Lang and Core.Lang() == "en" and n.en or n.fr) or mine))
+                Core.say(Core.T("asleep", (Core.Lang and Core.Lang() == "en" and n.en or n.fr) or mine), true)
             end
             -- tous les ecouteurs et minuteries des modules (PvP, LevelUp, Journal...), pas seulement celui-ci
             ns.Sleep()
@@ -96,6 +96,7 @@ function Events.OnEvent(self, event, ...)
         State.DB._class = c   -- pour etalonner le temps par monstre selon la classe (collecte.py)
         pcall(Est.ResolveNewMaps)
         Window.CreateUI()
+        if (State.DB.textScale or 1) ~= 1 then pcall(Skin.SetTextScale, State.DB.textScale) end   -- v1.65
         ns.Trace("bouton minicarte"); pcall(ns.UI.CreateMinimapButton)
         ns.Trace("options du jeu (Settings)"); pcall(ns.UI.RegisterBlizzardOptions)
         ns.Trace("connexion terminee")
@@ -122,7 +123,7 @@ function Events.OnEvent(self, event, ...)
             key = Flow.AutoPick() or key
         end
         if not (key and Flow.SetGuide(key, true)) then
-            Core.say(Core.T("noRace", tostring(r)))
+            Core.say(Core.T("noRace", tostring(r)), true)
             Skin.Refresh()
         else
             Core.say(Core.T("login", Core.Title(State.G), State.current, #State.steps))

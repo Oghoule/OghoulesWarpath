@@ -44,7 +44,9 @@ ns.Trace = function(name)
     ns.lastTrace = { name, GetTime and GetTime() or 0 }
     if traced[name] then return end
     traced[name] = true
-    if ns.traceOn and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff8c7f62Warpath trace : " .. name .. "|r") end
+    -- v1.65 : aussi en niveau de messages « Tout »
+    local DB = ns.State and ns.State.DB
+    if (ns.traceOn or (DB and DB.msgLevel == "all")) and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff8c7f62Warpath trace : " .. name .. "|r") end
 end
 -- Diagnostic : toute action bloquee par le jeu est notee des le chargement et affichee une fois connecte
 do
@@ -198,14 +200,27 @@ end
 function StepText(s) return (Core.Lang() == "en" and s.en and s.en ~= "") and s.en or (s.text or "") end
 function Title(g) return (Core.Lang() == "en" and g.title_en) or g.title end
 
--- v1.41 (audit) : DB.chatLevel = "all" (defaut) / "important" / "none".
---   important = "error" : toujours affiche (erreurs, utiles aux signalements) ; true : message important ;
---   rien : simple information. Les reponses aux commandes /warpath s'affichent toujours (inCommand).
+-- v1.65 (refonte de l'audit) : DB.msgLevel = "essential" / "normal" (defaut) / "all" (Options > Extras).
+--   important = "error" : toujours affiche (erreurs, utiles aux signalements) ;
+--   true : Essentiel (actions bloquees, changement de zone ou de guide, avertissements) ;
+--   rien : Normal ; "trace" : seulement en Tout (depannage, details du mode equipe).
+--   Les reponses aux commandes /warpath s'affichent toujours (inCommand).
+--   Avant la v1.65 : DB.chatLevel "all" / "important" / "none" (lu si msgLevel n'est pas encore choisi).
 State.inCommand = false
+function Core.MsgLevel()
+    local DB = State.DB
+    if not DB then return "normal" end
+    if DB.msgLevel then return DB.msgLevel end
+    return (DB.chatLevel == "important" or DB.chatLevel == "none") and "essential" or "normal"
+end
 function Core.say(msg, important)
-    local lvl = State.DB and State.DB.chatLevel or "all"
-    if important ~= "error" and not State.inCommand and lvl ~= "all" then
-        if lvl == "none" or not important then return end
+    if important ~= "error" and not State.inCommand then
+        local lvl = Core.MsgLevel()
+        if important == "trace" then
+            if lvl ~= "all" then return end
+        elseif not important and lvl == "essential" then
+            return
+        end
     end
     print("|T" .. ns.MEDIA .. "Gem:12:12:0:0|t |cffcdbb8eWarpath|r : " .. tostring(msg))
 end

@@ -58,7 +58,7 @@ function Advance()
             local back = State.DB.chainBack
             State.DB.chainBack, State.DB.chainQ, State.DB.chainSelf, State.DB.chainSpecial = nil, nil, nil, nil
             Core.Guides.chain = nil
-            Core.say(Core.T("chainBackMsg"))
+            Core.say(Core.T("chainBackMsg"), true)
             if back and Core.Guides[back] then Flow.SetGuide(back, true) end
             return
         end
@@ -66,7 +66,7 @@ function Advance()
             local back = State.DB.main
             State.DB.main = nil
             if back and Core.Guides[back] then
-                Core.say(Core.T("dDone", Core.Title(State.G)))
+                Core.say(Core.T("dDone", Core.Title(State.G)), true)
                 Flow.SetGuide(back, true)
             end
             return
@@ -76,7 +76,7 @@ function Advance()
         if nxt and Core.Guides[nxt] and nxt ~= State.DB.guide then
             State.DB.nextGuide = nil
             State.DB.manual = true
-            Core.say(Core.T("nextChosen", Core.Title(State.G), Core.Title(Core.Guides[nxt])))
+            Core.say(Core.T("nextChosen", Core.Title(State.G), Core.Title(Core.Guides[nxt])), true)
             Flow.SetGuide(nxt, true)
             return
         end
@@ -87,7 +87,7 @@ function Advance()
             for k = 1, #c - 1 do
                 if c[k] == State.DB.guide and Core.Guides[c[k + 1]] then
                     State.DB.manual = nil
-                    Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[c[k + 1]])))
+                    Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[c[k + 1]])), true)
                     Flow.SetGuide(c[k + 1], true)
                     return
                 end
@@ -97,7 +97,7 @@ function Advance()
                 local nk = AutoPick()
                 if nk and nk ~= State.DB.guide and Core.Guides[nk] then
                     State.DB.manual = nil
-                    Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[nk])))
+                    Core.say(Core.T("chainNext", Core.Title(State.G), Core.Title(Core.Guides[nk])), true)
                     Flow.SetGuide(nk, true)
                     return
                 end
@@ -153,7 +153,7 @@ Flow.SetGuide = function(key, quiet)
     end
     State.peek, State.lastWP, State.focus = nil, nil, nil
     Core.AnalyzeChains()
-    if not quiet then Core.say(Core.T("guideSet", Core.Title(State.G))) end
+    if not quiet then Core.say(Core.T("guideSet", Core.Title(State.G)), true) end
     Advance()
     Skin.Refresh(true)
     return true
@@ -206,9 +206,20 @@ function GuideStatus(key)
             end
         end
     end
-    if total > 0 and done * 2 >= total then return "done" end
+    -- v1.65 : "done" seulement si la zone est vraiment finie (avant : des la moitie des quetes rendues, Mulgore
+    -- affichee ACHEVE a l'etape 96/115). Guide en cours : son etape ; autre guide : tout rendu, ou calcul complet.
+    if total > 0 and done * 2 >= total then
+        if done >= total then return "done" end
+        if key == State.DB.guide and State.steps then
+            if State.current > #State.steps then return "done" end
+        elseif AllDone(key) then
+            return "done"
+        end
+    end
     local lvl = UnitLevel("player") or 1
-    if not Core.IS_DUNGEON[key] and lvl >= (Core.MAXLVL[key] or 99) then return "low" end
+    -- meme regle que AutoPick : une zone commencee n'est « trop basse » que 3 niveaux au-dessus de son maximum
+    local maxL = Core.MAXLVL[key] or 99
+    if not Core.IS_DUNGEON[key] and lvl >= maxL and (lvl >= maxL + 3 or not HasEvidence(key)) then return "low" end
     return nil
 end
 
@@ -222,7 +233,13 @@ function AutoPick()
     local best = 1
     for k, key in ipairs(c) do
         if Core.Guides[key] then
-            if lvl >= (Core.MAXLVL[key] or 99) and k < #c then best = math.max(best, k + 1) end
+            -- v1.65 (seance de Pinotte, 2026-12-06) : une zone commencee n'est plus quittee au niveau maximum s'il y
+            -- reste des quetes (les quetes grises sont deja sautees par le guide) ; seulement 3 niveaux plus haut.
+            -- Avant : niveau 11 a l'etape 96/115 de Mulgore, envoye en Barrens.
+            local maxL = Core.MAXLVL[key] or 99
+            if lvl >= maxL and k < #c and (lvl >= maxL + 3 or not HasEvidence(key) or AllDone(key)) then
+                best = math.max(best, k + 1)
+            end
             if not tooHigh(key) and HasEvidence(key) then best = math.max(best, k) end
         end
     end
@@ -429,7 +446,7 @@ function StartDungeon(key)
     State.DB.dgOut = State.DB.dgOut or {}; State.DB.dgOut[key] = nil
     State.DB.dgIn = State.DB.dgIn or {}; State.DB.dgIn[key] = nil
     Flow.SetGuide(key)
-    Core.say(Core.T("dStart"))
+    Core.say(Core.T("dStart"), true)
 end
 
 function StopDungeon()
@@ -622,7 +639,7 @@ StartChain = function(q, withSelf)
     if State.DB.guide ~= "chain" then State.DB.chainBack = State.DB.guide end
     State.DB.chainQ, State.DB.chainSelf, State.DB.chainSpecial = q, withSelf or nil, nil
     Core.Guides.chain = g
-    Core.say(Core.T(withSelf and "classStartMsg" or "chainStartMsg", Est.EST[q].n, #g.steps))
+    Core.say(Core.T(withSelf and "classStartMsg" or "chainStartMsg", Est.EST[q].n, #g.steps), true)
     Flow.SetGuide("chain", true)
 end
 
@@ -732,7 +749,7 @@ function Weave(q)
     Core.say(Core.T("wovenStart", Est.EST[q].n))
     local inLog = 0
     for _ in pairs(Core.logById or {}) do inLog = inLog + 1 end
-    if inLog >= 35 then Core.say(Core.T("wovenLogFull", inLog)) end
+    if inLog >= 35 then Core.say(Core.T("wovenLogFull", inLog), true) end
     -- depuis le detour « chain » : on revient au guide de zone, avec la chaine dedans
     local key = State.DB.guide
     if key == "chain" then
@@ -1175,7 +1192,7 @@ function Flow.CheckZoneLevel()
             if State.DB.guide ~= key then return end
             if State.DB.nextGuide == nxt then State.DB.nextGuide = nil end
             State.DB.manual = nil
-            Core.say(Core.T("zoneUpGoMsg", Core.Title(Core.Guides[nxt])))
+            Core.say(Core.T("zoneUpGoMsg", Core.Title(Core.Guides[nxt])), true)
             Flow.SetGuide(nxt, true)
         end,
         OnCancel = function() if State.DB.guide == key then State.DB.nextGuide = nxt end; Core.say(Core.T("zoneUpStayMsg", Core.Title(Core.Guides[nxt]))) end,

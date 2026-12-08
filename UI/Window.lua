@@ -63,7 +63,7 @@ function CreateUI()
         Core.f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -240)
     end
     local bg = Skin.Tex(Core.f, Skin.COL.bg, 0.90, "BACKGROUND"); bg:SetAllPoints()
-    Skin.Border(Core.f, Skin.COL.line, 0.8, "BORDER")
+    Core.f.edges = Skin.Border(Core.f, Skin.COL.line, 0.8, "BORDER")   -- (violet pendant un apercu, Skin.PeekStyle)
     -- en-tete : bande un peu plus claire, losange rouge, zone a gauche, etape a droite
     Window.HEAD_H = 34
     local hbg = Skin.Tex(Core.f, Skin.COL.panel, 1, "BORDER"); hbg:SetHeight(Window.HEAD_H); hbg:SetPoint("TOPLEFT", 1, -1); hbg:SetPoint("TOPRIGHT", -1, -1)
@@ -75,7 +75,7 @@ function CreateUI()
     -- bloc destination : fond un peu plus clair, liseré rouge, fleche, lieu, precision, distance
     Core.f.dest = CreateFrame("Frame", nil, Core.f); Core.f.dest:SetSize(Skin.INNER, 38)
     local dbg = Skin.Tex(Core.f.dest, Skin.COL.panel, 1, "BACKGROUND"); dbg:SetAllPoints()
-    local dbar = Skin.Tex(Core.f.dest, Skin.COL.red, 1, "ARTWORK"); dbar:SetWidth(2); dbar:SetPoint("TOPLEFT"); dbar:SetPoint("BOTTOMLEFT")
+    local dbar = Skin.Tex(Core.f.dest, Skin.COL.red, 1, "ARTWORK"); Core.f.dest.bar = dbar; dbar:SetWidth(2); dbar:SetPoint("TOPLEFT"); dbar:SetPoint("BOTTOMLEFT")
     Core.f.dest.arrow = Core.f.dest:CreateTexture(nil, "ARTWORK"); Core.f.dest.arrow:SetSize(16, 16); Core.f.dest.arrow:SetPoint("LEFT", 13, 0)
     Core.f.dest.arrow:SetTexture("Interface\\AddOns\\" .. (ADDON or "OghoulesWarpath") .. "\\Media\\IcoNav")
     if Core.f.dest.arrow.SetVertexColor then Core.f.dest.arrow:SetVertexColor(Skin.COL.cream[1], Skin.COL.cream[2], Skin.COL.cream[3]) end
@@ -120,7 +120,22 @@ function CreateUI()
     Core.f.title:SetPoint("RIGHT", Core.f, "TOPRIGHT", -44, -Window.HEAD_H / 2)
     if Core.f.title.SetWordWrap then Core.f.title:SetWordWrap(false) end
     -- numero d'etape : juste au-dessus de la barre de progression de la zone (avant : dans l'en-tete, sous le titre)
-    Core.f.stepNo = Skin.FS(Core.f, 11, Skin.COL.soft, Skin.FONT, "RIGHT"); Core.f.stepNo:SetPoint("BOTTOMRIGHT", Core.f.progBg, "TOPRIGHT", 0, 4)
+    -- v1.65 (audit UI) : < > autour du numero d'etape, en haut : ils ne bougent plus avec la hauteur de l'etape
+    -- (en bas, ils montaient et descendaient : impossible de cliquer en rafale). Clic droit = retour a l'etape actuelle.
+    local function nav(d) return function(_, btn) if btn == "RightButton" then if Flow.BackToNow then Flow.BackToNow() end else Flow.Peek(d) end end end
+    local nxt = Skin.FlatButton(Core.f, 22, 17, nav(1)); nxt:SetPoint("BOTTOMRIGHT", Core.f.progBg, "TOPRIGHT", 0, 4)
+    Core.f.stepNo = Skin.FS(Core.f, 11, Skin.COL.soft, Skin.FONT, "RIGHT"); Core.f.stepNo:SetPoint("RIGHT", nxt, "LEFT", -6, 0)
+    local prev = Skin.FlatButton(Core.f, 22, 17, nav(-1)); prev:SetPoint("RIGHT", Core.f.stepNo, "LEFT", -6, 0)
+    Core.f.navPrev, Core.f.navNext = prev, nxt
+    for _, b in ipairs({ prev, nxt }) do
+        if b.fs.SetFont then b.fs:SetFont(Skin.FONT, 12, ""); b.fs:SetTextColor(Skin.COL.accent[1], Skin.COL.accent[2], Skin.COL.accent[3]) end
+        b:SetLabel(b == prev and "<" or ">")
+        if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        b:HookScript("OnEnter", function(self)
+            Skin.Tip():SetOwner(self, "ANCHOR_TOP"); Skin.Tip():AddLine(Core.T(self == prev and "btnPrevTip" or "btnNextTip"), 1, 1, 1, true); Skin.Tip():Show()
+        end)
+        b:HookScript("OnLeave", function() Skin.Tip():Hide() end)
+    end
     Core.f.text = Skin.FS(Core.f, 12, Skin.COL.soft, Skin.FONT, "LEFT"); Core.f.text:SetWidth(Skin.INNER)
     if Core.f.text.SetJustifyV then Core.f.text:SetJustifyV("TOP") end
     if Core.f.text.SetWordWrap then Core.f.text:SetWordWrap(true) end
@@ -139,7 +154,13 @@ function CreateUI()
     end)
     Core.f.upToggle:Hide()
     Core.f.coord = Skin.FS(Core.f.dest, 11, Skin.COL.soft, Skin.FONT, "LEFT"); Core.f.coord:SetPoint("TOPLEFT", Core.f.destName, "BOTTOMLEFT", 0, -5); Core.f.coord:SetPoint("RIGHT", Core.f.dist, "LEFT", -8, 0)
-    if Core.f.coord.SetWordWrap then Core.f.coord:SetWordWrap(false) end
+    -- v1.65 : jusqu'a 3 lignes (precision du lieu + « Aussi ici : ... »)
+    if Core.f.coord.SetWordWrap then Core.f.coord:SetWordWrap(true) end
+    if Core.f.coord.SetMaxLines then Core.f.coord:SetMaxLines(3) end
+    -- v1.65 (audit UI) : ligne d'action en gros (« Parle a X »), entre le titre et la case du lieu
+    Core.f.action = Skin.FS(Core.f, 14, Skin.COL.white, Skin.FONT, "LEFT"); Core.f.action:SetWidth(Skin.INNER)
+    if Core.f.action.SetWordWrap then Core.f.action:SetWordWrap(true) end
+    Core.f.action:Hide()
     -- pied : niveau, XP/h actif (Journal.lua), duree de la session
     Core.f.foot = CreateFrame("Frame", nil, Core.f); Core.f.foot:SetSize(Skin.INNER, 14); Core.f.foot:Hide()
     Core.f.footLvl = Skin.FS(Core.f.foot, 11, Skin.COL.gold, Skin.FONT, "LEFT"); Core.f.footLvl:SetPoint("LEFT")
@@ -237,17 +258,38 @@ function CreateUI()
     end
     Core.f.chipLock = chip("IcoLock", Skin.COL.warn or Skin.COL.accent)
     Core.f.chipChain = chip("IcoChain", Skin.COL.accent)
-    -- memes actions que les anciennes lignes (f.chainBtn / f.lockBtn, gardees cachees pour leur logique)
-    Core.f.chipChain:SetScript("OnClick", function() local fn = Core.f.chainBtn and Core.f.chainBtn:GetScript("OnClick"); if fn then fn(Core.f.chainBtn) end end)
+    -- v1.65 : les pastilles portent seules la logique (les anciennes lignes invisibles chainBtn/lockBtn sont retirees).
+    -- Etat ecrit par Skin.lua : State.chainInfo, State.chainTarget, State.lockList.
+    Core.f.chipChain:SetScript("OnClick", function()
+        local t = State.chainTarget
+        if t then State.focus = t; State.peek = nil; State.lastWP = nil; Skin.Refresh(true) end
+    end)
     Core.f.chipChain:SetScript("OnEnter", function(self)
         Skin.Tip():SetOwner(self, "ANCHOR_LEFT"); Skin.Tip():AddLine(self.tipText or "")
-        if Core.f.chainBtn and Core.f.chainBtn.target then Skin.Tip():AddLine(Core.T("chainStart"), 0.66, 0.60, 0.48, true) end
+        if State.chainTarget then Skin.Tip():AddLine(Core.T("chainStart"), 0.66, 0.60, 0.48, true) end
         Skin.Tip():Show()
     end)
-    Core.f.chipLock:SetScript("OnClick", function(_, btn) local fn = Core.f.lockBtn and Core.f.lockBtn:GetScript("OnClick"); if fn then fn(Core.f.lockBtn, btn) end end)
+    if Core.f.chipLock.RegisterForClicks then Core.f.chipLock:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    Core.f.chipLock:SetScript("OnClick", function(_, button)
+        local i = (State.lockList or {})[1]
+        if not i then return end
+        if button == "RightButton" then
+            State.DB.lockHide[State.steps[i].id] = true
+            Skin.Refresh()
+        else
+            Flow.AskChain(State.steps[i].id)
+        end
+    end)
     Core.f.chipLock:SetScript("OnEnter", function(self)
-        local fn = Core.f.lockBtn and Core.f.lockBtn:GetScript("OnEnter")
-        if fn then self.list = Core.f.lockBtn.list; fn(self) end
+        Skin.Tip():SetOwner(self, "ANCHOR_LEFT")
+        Skin.Tip():AddLine(Core.T("lockTitle"))
+        for _, i in ipairs(State.lockList or {}) do
+            local miss = {}
+            for _, q in ipairs(Core.blockedBy[i] or {}) do miss[#miss + 1] = (Est.EST[q] and Est.EST[q].n) or tostring(q) end
+            Skin.Tip():AddLine((Core.QName(State.steps[i]) or "?") .. "  |cff8c7f62(" .. table.concat(miss, ", ") .. ")|r", 0.84, 0.60, 0.40)
+        end
+        Skin.Tip():AddLine(Core.T("lockTip"), 0.66, 0.60, 0.48, true)
+        Skin.Tip():Show()
     end)
 
     Core.f.qtitle = Skin.FS(Core.f, 20, Skin.COL.white, Skin.DISPLAY, "LEFT"); Core.f.qtitle:SetWidth(Skin.INNER)
@@ -294,27 +336,6 @@ function CreateUI()
         row:Hide()
         Core.f.route[k] = row
     end
-
-    Core.f.chainBtn = CreateFrame("Button", nil, Core.f); Core.f.chainBtn:SetSize(Skin.INNER, 16)
-    Core.f.chainBtn.label = Skin.FS(Core.f.chainBtn, 11, Skin.COL.accent, Skin.FONT, "LEFT"); Core.f.chainBtn.label:SetPoint("LEFT")
-    local hl = Skin.Tex(Core.f.chainBtn, Skin.COL.accent, 0.08, "HIGHLIGHT"); hl:SetAllPoints()
-    Core.f.chainBtn.gems = {}
-    for k = 10, 1, -1 do
-        local g = Skin.Diamond(Core.f.chainBtn, 5, Skin.COL.line, true)
-        g:SetPoint("RIGHT", Core.f.chainBtn, "RIGHT", -(10 - k) * 9, 0)
-        Core.f.chainBtn.gems[k] = g
-    end
-    Core.f.chainBtn:SetScript("OnClick", function(self)
-        if self.target then State.focus = self.target; State.peek = nil; State.lastWP = nil; Skin.Refresh(true) end
-    end)
-    Core.f.chainBtn:SetScript("OnEnter", function(self)
-        if not self.target then return end
-        Skin.Tip():SetOwner(self, "ANCHOR_LEFT")
-        Skin.Tip():AddLine(Core.T("chainStart"))
-        Skin.Tip():Show()
-    end)
-    Core.f.chainBtn:SetScript("OnLeave", function() Skin.Tip():Hide() end)
-    Core.f.chainBtn:Hide()
 
     -- v1.52 (audit A) : etape « Donjon » : bouton qui ouvre la fiche du donjon (Features/DungeonSheet.lua)
     Core.f.dsBtn = Skin.FlatButton(Core.f, Skin.INNER, 24, function(self)
@@ -418,16 +439,6 @@ function CreateUI()
         else pcall(Window.HearthPlace) end
     end)
 
-    Core.f.lockBtn = CreateFrame("Button", nil, Core.f); Core.f.lockBtn:SetSize(Skin.INNER, 16)
-    if Core.f.lockBtn.RegisterForClicks then Core.f.lockBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    local lbg = Skin.Tex(Core.f.lockBtn, Skin.COL.warn, 0.08, "BACKGROUND"); lbg:SetAllPoints()
-    Skin.Border(Core.f.lockBtn, Skin.COL.warn, 0.35)
-    Core.f.lockBtn.gem = Skin.Diamond(Core.f.lockBtn, 7, Skin.COL.warn); Core.f.lockBtn.gem:SetPoint("LEFT", 7, 0)
-    Core.f.lockBtn.label = Skin.FS(Core.f.lockBtn, 11, Skin.COL.accent, Skin.FONT, "LEFT"); Core.f.lockBtn.label:SetPoint("LEFT", 22, 0)
-    Core.f.lockBtn.label:SetWidth(Skin.INNER - 26); if Core.f.lockBtn.label.SetWordWrap then Core.f.lockBtn.label:SetWordWrap(true) end
-    Core.f.lockBtn.label:SetPoint("RIGHT", -6, 0)
-    if Core.f.lockBtn.label.SetWordWrap then Core.f.lockBtn.label:SetWordWrap(false) end
-    local lhl = Skin.Tex(Core.f.lockBtn, Skin.COL.accent, 0.08, "HIGHLIGHT"); lhl:SetAllPoints()
     -- grotte : effacer une entree mal apprise (porte de maison prise pour l'entree)
     Core.f.caveBtn = CreateFrame("Button", nil, Core.f); Core.f.caveBtn:SetSize(Skin.INNER, 16)
     Core.f.caveBtn.gem = Skin.Diamond(Core.f.caveBtn, 6, Skin.COL.gold); Core.f.caveBtn.gem:SetPoint("LEFT", -1, 0)
@@ -439,33 +450,10 @@ function CreateUI()
     end)
     Core.f.caveBtn:SetScript("OnLeave", function() Skin.Tip():Hide() end)
     Core.f.caveBtn:Hide()
-    Core.f.lockBtn:SetScript("OnClick", function(self, button)
-        local i = self.idx
-        if not i then return end
-        if button == "RightButton" then
-            State.DB.lockHide[State.steps[i].id] = true
-            Skin.Refresh()
-        else
-            Flow.AskChain(State.steps[i].id)
-        end
-    end)
-    Core.f.lockBtn:SetScript("OnEnter", function(self)
-        Skin.Tip():SetOwner(self, "ANCHOR_LEFT")
-        Skin.Tip():AddLine(Core.T("lockTitle"))
-        for _, i in ipairs(self.list or {}) do
-            local miss = {}
-            for _, q in ipairs(Core.blockedBy[i] or {}) do miss[#miss + 1] = (Est.EST[q] and Est.EST[q].n) or tostring(q) end
-            Skin.Tip():AddLine((Core.QName(State.steps[i]) or "?") .. "  |cff8c7f62(" .. table.concat(miss, ", ") .. ")|r", 0.84, 0.60, 0.40)
-        end
-        Skin.Tip():AddLine(Core.T("lockTip"), 0.66, 0.60, 0.48, true)
-        Skin.Tip():Show()
-    end)
-    Core.f.lockBtn:SetScript("OnLeave", function() Skin.Tip():Hide() end)
-    Core.f.lockBtn:Hide()
 
     -- en regardant d'autres etapes (< > ou clic dans la liste) : retour a l'etape actuelle en un clic
     Core.f.nowBtn = CreateFrame("Button", nil, Core.f); Core.f.nowBtn:SetSize(Skin.INNER, 18)
-    local nbg = Skin.Tex(Core.f.nowBtn, Skin.COL.accent, 0.10, "BACKGROUND"); nbg:SetAllPoints()
+    local nbg = Skin.Tex(Core.f.nowBtn, Skin.COL.accent, 0.10, "BACKGROUND"); nbg:SetAllPoints(); Core.f.nowBtn.bg = nbg
     Core.f.nowBtn.gem = Skin.Diamond(Core.f.nowBtn, 6, Skin.COL.accent); Core.f.nowBtn.gem:SetPoint("LEFT", 4, 0)
     Core.f.nowBtn.label = Skin.FS(Core.f.nowBtn, 11, Skin.COL.accent, Skin.FONT, "LEFT"); Core.f.nowBtn.label:SetPoint("LEFT", 16, 0)
     local nhl = Skin.Tex(Core.f.nowBtn, Skin.COL.accent, 0.12, "HIGHLIGHT"); nhl:SetAllPoints()
@@ -473,26 +461,16 @@ function CreateUI()
     Core.f.nowBtn:Hide()
 
     Core.f.btnRow = CreateFrame("Frame", nil, Core.f); Core.f.btnRow:SetSize(Skin.INNER, 34)
-    -- clic gauche : etape precedente / suivante ; clic droit : retour a l'etape actuelle (un seul des deux)
-    local function nav(d) return function(_, btn) if btn == "RightButton" then if Flow.BackToNow then Flow.BackToNow() end else Flow.Peek(d) end end end
-    local prev = Skin.FlatButton(Core.f.btnRow, 46, 34, nav(-1)); prev:SetPoint("LEFT"); prev:SetLabel("<")
-    local nxt = Skin.FlatButton(Core.f.btnRow, 46, 34, nav(1)); nxt:SetPoint("RIGHT"); nxt:SetLabel(">")
-    Core.f.skip = Skin.FlatButton(Core.f.btnRow, Skin.INNER - 104, 34, Flow.Ignore); Core.f.skip:SetPoint("CENTER")
+    -- v1.65 : < > sont en haut (autour du numero d'etape) ; ici, seulement le gros bouton (passer / OK / revenir)
+    Core.f.skip = Skin.FlatButton(Core.f.btnRow, Skin.INNER, 34, Flow.Ignore); Core.f.skip:SetPoint("CENTER")
     if Core.f.skip.fs.SetFont then Core.f.skip.fs:SetFont(Skin.FONT, 10, ""); Core.f.skip.fs:SetTextColor(Skin.COL.gold[1], Skin.COL.gold[2], Skin.COL.gold[3]) end
     -- icone du role (passer, OK, revenir, retablir), devant le mot : voir SetSkip (Skin.lua)
     Core.f.skip.icon = Core.f.skip:CreateTexture(nil, "ARTWORK"); Core.f.skip.icon:SetSize(11, 11)
     Core.f.skip.icon:SetPoint("RIGHT", Core.f.skip.fs, "LEFT", -6, 0)
     if Core.f.skip.icon.SetVertexColor then Core.f.skip.icon:SetVertexColor(Skin.COL.gold[1], Skin.COL.gold[2], Skin.COL.gold[3]) end
     Core.f.skip.icon:Hide()
-    for _, b in ipairs({ prev, nxt }) do
-        if b.fs.SetFont then b.fs:SetFont(Skin.FONT, 13, ""); b.fs:SetTextColor(Skin.COL.accent[1], Skin.COL.accent[2], Skin.COL.accent[3]) end
-        b:SetLabel(b == prev and "<" or ">")
-    end
-    for _, b in ipairs({ prev, nxt }) do
-        if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    end
-    -- infobulles des boutons
-    for _, bt in ipairs({ { prev, "btnPrevTip" }, { nxt, "btnNextTip" }, { Core.f.skip, "btnOkTip" } }) do
+    -- infobulle du bouton
+    for _, bt in ipairs({ { Core.f.skip, "btnOkTip" } }) do
         bt[1]:HookScript("OnEnter", function(self)
             Skin.Tip():SetOwner(self, "ANCHOR_BOTTOM"); Skin.Tip():AddLine(Core.T(bt[2]), 1, 1, 1, true); Skin.Tip():Show()
         end)
@@ -533,6 +511,7 @@ function CreateUI()
 
     Core.f.passed = Skin.FS(Core.f, 10, Skin.COL.gold, Skin.FONT, "LEFT"); Core.f.passed:SetWidth(Skin.INNER - 22); Core.f.passed:Hide()
     Core.f.badge.lbl:SetText(Core.T("lvlShort"))
+    Core.f.badge.lbl:Hide()   -- v1.65 (audit UI) : le chiffre seul suffit (couleur = difficulte)
 
     -- v1.40 : poignee en bas a droite = agrandir / reduire la fenetre (echelle, comme dans les options), hors combat.
     -- v1.41 : la meme poignee existe sur le mode compact. Les deux fenetres ont la meme largeur et partagent leur
@@ -1016,6 +995,27 @@ wpTicker:SetScript("OnUpdate", function(_, dt)
     local d = me and w and me[3] == w[3] and Route.Dist(me[1], me[2], w[1], w[2])
     if not d or d > 12 then Route.PlaceNative(Route.desiredWP) end
 end)
+
+-- v1.65 (audit UI) : guide plus transparent en combat (option DB.fadeCombat, cochee par defaut, onglet Extras) ;
+-- il redevient opaque au survol de la souris et a la sortie du combat. Aucun bouton securise touche.
+do
+    local FADE = 0.45
+    local function ApplyFade()
+        local f = Core.f
+        if not (f and f.SetAlpha and State.DB) then return end
+        local fight = UnitAffectingCombat and UnitAffectingCombat("player")
+        for _, fr in ipairs({ f, rawget(f, "mini") or f }) do
+            local a = 1
+            if fight and State.DB.fadeCombat ~= false and not (fr.IsMouseOver and fr:IsMouseOver()) then a = FADE end
+            if fr.GetAlpha and math.abs((fr:GetAlpha() or 1) - a) > 0.01 then fr:SetAlpha(a) end
+        end
+    end
+    Window.ApplyFade = ApplyFade
+    local ev = ns.EventFrame()
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED"); ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function() pcall(ApplyFade) end)
+    ns.Ticker(0.25, function() if UnitAffectingCombat and UnitAffectingCombat("player") then pcall(ApplyFade) end end)
+end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Window)
 do

@@ -4,7 +4,6 @@ local _, ns = ...
 ns.ClassQuests = {
     WARRIOR = {
         { 4, "Stalk With The Earthmother", { 76240 }, 11 },
-        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Path of Defense", { 1503 }, 10 },
         { 10, "Path of Defense", { 1822 }, 11 },
         { 20, "Trial at the Field of Giants", { 1843 }, 30 },
@@ -22,13 +21,11 @@ ns.ClassQuests = {
     },
     HUNTER = {
         { 4, "Stalk With The Earthmother", { 76240 }, 11 },
-        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Taming the Beast", { 6081, 6089, 94050 }, 10 },
         { 10, "Taming the Beast", { 94007 }, 10 },
         { 50, "The Hunter's Charm", { 8232 }, 52 },
     },
     ROGUE = {
-        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "The Deathstalkers", { 1978 }, 13 },
         { 10, "The Shattered Hand", { 1858 }, 13 },
         { 16, "Fenwick Thatros", { 1999 }, 20 },
@@ -36,20 +33,19 @@ ns.ClassQuests = {
         { 20, "The Shattered Salute", { 2480 }, 20 },
         { 23, "The Horn of Xelthos", { 78699 }, 35 },
         { 24, "The Manor, Ravenholdt", { 96779 }, 24 },
-        { 24, "The Manor, Ravenholdt", { 96781 }, 36 },
+        { 24, "The Manor, Ravenholdt", { 96782 }, 36 },
         { 24, "The Manor, Ravenholdt", { 96786 }, 36 },
-        { 45, "Fool Me Twice", { 80411 }, 50 },
+        { 45, "Fool Me Twice", { 80455 }, 50 },
         { 50, "Sealed Azure Bag", { 8236 }, 52 },
     },
     PRIEST = {
         { 10, "Hex of Weakness", { 5652, 5654, 5655, 5656, 5657 }, 10 },
         { 10, "Touch of Weakness", { 5658, 5660, 5661, 5662, 5663 }, 10 },
         { 20, "Dark Sacrifice", { 5644, 5646, 5679 }, 20 },
-        { 50, "Cenarion Aid", { 8257 }, 52 },
+        { 50, "Of Coursers We Know", { 8257 }, 52 },
     },
     SHAMAN = {
         { 4, "Stalk With The Earthmother", { 76240 }, 11 },
-        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Call of Fire", { 1464 }, 13 },
         { 10, "Call of Fire", { 1527, 97257 }, 13 },
         { 20, "Call of Water", { 96, 1103 }, 23 },
@@ -78,7 +74,6 @@ ns.ClassQuests = {
     },
     DRUID = {
         { 4, "Stalk With The Earthmother", { 76240 }, 11 },
-        { 7, "Journey to the Crossroads", { 98024 }, 13 },
         { 10, "Body and Heart", { 6002 }, 10 },
         { 10, "The Great Ursera Spirit", { 94638 }, 10 },
         { 14, "Lessons Anew", { 6130 }, 14 },
@@ -152,7 +147,6 @@ ns.ClassQuestInfo = {
     [76240] = { s = { "Boarton Shadetotem, le maître voleur de Thunder Bluff, croit que tu caches un talent pour la discrétion : infiltrer une mine déguisé, préparer un poison, puis découper un poisson à la dague.", "Boarton Shadetotem, the rogue trainer of Thunder Bluff, thinks you hide a talent for the subtle arts: sneak into a mine in disguise, brew a poison, then fillet a fish with daggers." }, w = { "Facultatif : aucun sort à apprendre. Une arme au choix à la fin et de l'XP sans quitter les environs de Thunder Bluff.", "Optional: no spell to learn. A weapon of your choice at the end and some XP without leaving the Thunder Bluff area." }, r = { 206177, { 277988, 278002 } } },
     [78699] = { s = { "Un mystérieux commanditaire te laisse des notes : vole la corne de Xelthos dans Shadowfang Keep, puis l'œil de Bhossca.", "A mysterious employer leaves you notes: steal the Horn of Xelthos in Shadowfang Keep, then the Eye of Bhossca." }, w = { "Importante : deux runes de voleur (nouvelles capacités), Rune of Deadly Brew et Rune of Shadowstep, plus un anneau et une épée.", "Important: two rogue runes (new abilities), Rune of Deadly Brew and Rune of Shadowstep, plus a ring and a sword." }, r = { 277210, 203994, 277246, 210979 } },
     [79442] = { s = { "L'épreuve de l'air : Prate Cloudseer, à Thousand Needles, t'envoie aider les élémentaires. Ensuite, un vieux chaman d'Alterac te forge une arme de tempête.", "The trial of air: Prate Cloudseer, in Thousand Needles, sends you to help the elementals. Then an old shaman in Alterac crafts you a storm weapon." }, w = { "Importante : tu reçois l'Air Totem, une arme de tempête au choix, l'Elementalist's Guard et la Rune of the Storm.", "Important: you get the Air Totem, a storm weapon of your choice, the Elementalist's Guard and the Rune of the Storm." }, r = { 5178, { 280607, 280605, 280604 }, 280696, 213086 } },
-    [80411] = { s = { "Le « C » avec qui tu traites est Caius Blackwood, un mage du Syndicat. Prends-lui de vitesse le Talisman of Kazdor, dans Zul'Farrak.", "The \"C\" you've been dealing with is Caius Blackwood, a Syndicate mage. Beat him to the Talisman of Kazdor, inside Zul'Farrak." }, w = { "La fin de l'histoire de Caius. Demande le donjon Zul'Farrak.", "The end of Caius's story. Requires the Zul'Farrak dungeon." } },
     [91316] = { s = { "À Bandarion Keep, le fort des paladins réprouvés, chasse les murlocs qui l'envahissent, puis rapporte des matériaux du village en ruine de Shadowvale pour le réparer.", "At Bandarion Keep, the Forsaken paladins' fortress, drive out the invading murlocs, then bring back materials from the ruined village of Shadowvale to repair it." }, w = { "Ton point de départ de paladin : une masse au choix, puis un bouclier.", "Your paladin starting point: a mace of your choice, then a shield." }, r = { { 246164, 246165 }, 246265 } },
     [94007] = { s = { "Va voir Quel'ana Quickgale au port de Valanaar pour commencer à apprivoiser ton premier compagnon.", "Go see Quel'ana Quickgale at the port of Valanaar to start taming your first companion." }, w = { "Indispensable : c'est le début de la chaîne qui t'apprend à apprivoiser un familier.", "Essential: it starts the chain that teaches you to tame a pet." } },
     [94050] = { s = { "Apprivoise trois bêtes de ta région de départ avec la baguette d'apprivoisement, puis va voir le maître chasseur qui t'apprend à dresser ton familier.", "Tame three beasts of your starting area with the taming rod, then see the master hunter who teaches you to train your pet." }, w = { "Indispensable : tu apprends Apprivoiser une bête (Tame Beast) et Dressage (Beast Training). Sans elle, pas de familier.", "Essential: you learn Tame Beast and Beast Training. Without it, no pet." }, sp = { 1515, 5149 } },
@@ -162,10 +156,8 @@ ns.ClassQuestInfo = {
     [95140] = { s = { "Deux émissaires de l'Earthen Ring ont disparu à Silverpine : retrouve-les pour prouver la valeur des paladins réprouvés aux yeux de la Horde. La chaîne finit par la chasse d'Old Fire-Eye, près des portes de Gilneas.", "Two Earthen Ring envoys went missing in Silverpine: find them to prove the Forsaken paladins' worth to the Horde. The chain ends with the hunt for Old Fire-Eye, near the gates of Gilneas." }, w = { "Longue chaîne (12 quêtes) avec deux récompenses : l'arme Moonsilver Blade, puis Wolfsbane.", "Long chain (12 quests) with two rewards: the Moonsilver Blade weapon, then Wolfsbane." }, r = { 268484, 267369 } },
     [95803] = { s = { "Des paladins réprouvés qui gardent les préjugés de leur vie attaquent leurs frères Forsaken. Abats leur chef, Rudolph Gelhardt, et apporte sa tête à Undercity pour gagner la confiance de Sylvanas.", "Forsaken paladins who kept the prejudices of their life attack their fellow Forsaken. Slay their leader, Rudolph Gelhardt, and bring his head to the Undercity to earn Sylvanas's trust." }, w = { "Surtout de l'histoire et de l'XP : elle raconte la place des paladins chez les Réprouvés.", "Mostly story and XP: it tells the paladins' place among the Forsaken." } },
     [96779] = { s = { "Ravenholdt, la guilde secrète des voleurs, te remarque. Première mission : abattre une cible clé du Syndicat.", "Ravenholdt, the secret rogue guild, takes notice of you. First mission: take down a key Syndicate target." }, w = { "Ton entrée à Ravenholdt : les quêtes de voleur suivantes passent par le manoir.", "Your way into Ravenholdt: the next rogue quests go through the manor." } },
-    [96781] = { s = { "Pour Ravenholdt : un groupe d'éclaireurs du Syndicat, mené par Barton, fouille les ruines d'Alterac. Vole ses notes pour savoir ce qu'il cherche.", "For Ravenholdt: a Syndicate scouting party led by Barton is searching the ruins of Alterac. Steal his notes to learn what he's after." }, w = { "Quête de Ravenholdt : de l'XP et l'histoire du Syndicat.", "Ravenholdt quest: XP and the Syndicate's story." } },
     [96786] = { s = { "Pour Ravenholdt : infiltre Stromgarde Keep, place forte du Syndicat, sous un déguisement, et intercepte un échange secret.", "For Ravenholdt: infiltrate Stromgarde Keep, a Syndicate stronghold, in disguise, and intercept a secret handoff." }, w = { "Quête de Ravenholdt : de l'XP et l'histoire du Syndicat.", "Ravenholdt quest: XP and the Syndicate's story." } },
     [97257] = { s = { "L'épreuve du feu : affronte la manifestation de la flamme, rallume la Flamme éternelle et reçois ton totem de feu.", "The trial of fire: face the manifestation of flame, light the Eternal Flame and receive your fire totem." }, w = { "Indispensable : tu reçois le Fire Totem et tu apprends Searing Totem, ton premier totem de feu.", "Essential: you get the Fire Totem and learn Searing Totem, your first fire totem." }, sp = { 3599 }, r = { 5176, 263412 } },
     [97286] = { s = { "Une quête de mage ajoutée par Forever : l'almanach de Nar'thalas t'ouvre l'accès à des recherches de sorts.", "A mage quest added by Forever: the Nar'thalas almanac gives you access to spell research." }, w = { "Tu reçois un Comprehension Charm, qui sert à ces recherches.", "You get a Comprehension Charm, used for that research." }, r = { 211779 } },
-    [98024] = { s = { "Tu arrives du plan élémentaire : l'Anneau terrestre (Earthen Ring) te présente la Horde, puis t'envoie aux Crossroads, dans les Barrens, pour la servir.", "You arrive from the elemental plane: the Earthen Ring introduces you to the Horde, then sends you to the Crossroads, in the Barrens, to serve it." }, w = { "Ton entrée dans le leveling de la Horde : elle t'amène aux Crossroads, le grand camp des Barrens, où commencent beaucoup de quêtes.", "Your way into Horde leveling: it brings you to the Crossroads, the big Barrens camp where many quests start." } },
     [98362] = { s = { "Le Grand esprit du félin, au sud de Moonglade, te demande trois reliques cachées dans le Stormrage Barrow Den.", "The Great Cat Spirit, in southern Moonglade, asks for three relics hidden in the Stormrage Barrow Den." }, w = { "Importante : c'est la chaîne de la forme de félin (Cat Form), ajoutée par Forever.", "Important: it's the Cat Form chain, added by Forever." } },
 }

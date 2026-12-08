@@ -1165,11 +1165,14 @@ function FollowUpAccepts(i)
 end
 
 -- plusieurs quetes a prendre au meme endroit : on les annonce ensemble
+-- v1.65 (audit UI) : seulement les AUTRES quetes (celles de l'etape sont deja en titre), sur une ligne courte
+-- pour la case du PNJ ; 2e retour = ces quetes (la liste « A suivre » ne les repete pas)
 function AcceptGroup(i)
     local s = State.steps and State.steps[i]
     if not s or s.t ~= "accept" or not (s.m and s.x) then return nil end
     local a = Route.WP(s.m, s.x, s.y); if not a then return nil end
     local names, seen = {}, {}
+    for _, q in ipairs(Core.Ids(s)) do seen[q] = true end
     for j = i, math.min(#State.steps, i + LOOK) do
         local t = State.steps[j]
         if t.t == "accept" and (j == i or Actionable(j)) and t.m and t.x and Core.Applies(t) and not State.doneCache[j] then
@@ -1181,8 +1184,9 @@ function AcceptGroup(i)
             end
         end
     end
-    if #names < 2 then return nil end
-    return ListBlock(Core.T("acceptHere"), names, "d69a66", InlineIcon("IcoAccept", 12, Skin.THEME.iconAccent))
+    if #names < 1 then return nil end
+    for _, q in ipairs(Core.Ids(s)) do seen[q] = nil end
+    return Core.T("alsoHere", table.concat(names, ", ")), seen
 end
 
 -- v1.50 : ce que ce fichier offre aux autres (ns.Mod.Near)

@@ -58,7 +58,7 @@ function Special.Start(k)
     if State.DB.guide ~= "chain" then State.DB.chainBack = State.DB.guide end
     State.DB.chainQ, State.DB.chainSelf, State.DB.chainSpecial = nil, nil, k
     Core.Guides.chain = g
-    Core.say(Core.T("spStart", Core.T(byKey(k).name)))
+    Core.say(Core.T("spStart", Core.T(byKey(k).name)), true)
     Flow.SetGuide("chain", true)
 end
 

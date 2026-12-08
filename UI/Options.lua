@@ -845,6 +845,13 @@ local function CreateOptions()
             DB.scale = v
             local f = E.Frame(); if f then f:SetScale(v); local mf = rawget(f, "mini"); if mf then mf:SetScale(v) end end
         end)
+        -- v1.65 (audit UI) : taille du texte seule (85 a 130 %) et transparence en combat
+        y = ScaleRow(pg, y, "textScaleOpt", function() return DB.textScale or 1 end, function(v)
+            DB.textScale = math.max(0.85, math.min(1.3, v)); pcall(ns.Mod.Skin.SetTextScale, DB.textScale)
+        end)
+        row(CheckRow(pg, CW, "fadeCombat", function() return DB.fadeCombat ~= false end, function(v)
+            DB.fadeCombat = v and true or false; if ns.Mod.Window.ApplyFade then pcall(ns.Mod.Window.ApplyFade) end
+        end))
         -- (sur sa propre ligne : a cote du reglage de taille, il chevauchait « 100 % »)
         local rp = FlatButton(pg, math.floor((CW - 12) / 2), 24, function()
             DB.wpos = nil
@@ -860,24 +867,7 @@ local function CreateOptions()
         if rp.fs.SetFont then rp.fs:SetFont(FONT, 9, "") end
         y = y - 30
         y = y - 8
-        -- MESSAGES : chat (tous / importants / aucun ; erreurs et commandes toujours), astuces
-        sec("secMessages")
-        local cl = FS(pg, 12, COL.white, FONT, "LEFT"); cl:SetPoint("TOPLEFT", 22, y - 7)
-        Loc(function() cl:SetText(T("chatLbl")) end)
-        local LV = { "all", "important", "none" }
-        local cb = FlatButton(pg, 170, 24, function()
-            local cur = DB.chatLevel or "all"
-            local k = 1; for i, v in ipairs(LV) do if v == cur then k = i end end
-            DB.chatLevel = LV[k % #LV + 1]
-            RefreshOptions()
-        end)
-        cb:SetPoint("TOPLEFT", 200, y)
-        optRows[#optRows + 1] = function() cb:SetLabel(T("chat_" .. (DB.chatLevel or "all"))) end
-        cb:HookScript("OnEnter", function(self) local t = E.Tip(); t:SetOwner(self, "ANCHOR_RIGHT"); t:AddLine(T("chatTip"), 1, 1, 1, true); t:Show() end)
-        cb:HookScript("OnLeave", function() E.Tip():Hide() end)
-        y = y - 30
-        row(flag("tipsOpt", "tips", true))
-        y = y - 8
+        -- (v1.65 : la section MESSAGES est passee dans Extras, avec les niveaux Essentiel / Normal / Tout)
         -- LANGUE (venue de Campagne)
         sec("language")
         local rfr = ChoiceRow(pg, 130, function() SetLang("fr") end); rfr:SetPoint("TOPLEFT", 0, y); rfr.top:Hide()
@@ -933,6 +923,48 @@ local function CreateOptions()
             function(v) DB.teamShare = (not v) and false or nil end))
         row(CheckRow(pg, CW, "teamAskOpt", function() return DB.teamAsk ~= false end,
             function(v) DB.teamAsk = (not v) and false or nil end))
+        y = y - 8
+        -- v1.65 : MESSAGES (venue de Fenetre) : Essentiel / Normal / Tout ; erreurs et commandes toujours
+        sec("secMessages")
+        local lvls, LV = {}, { "essential", "normal", "all" }
+        for k, v in ipairs(LV) do
+            local r = ChoiceRow(pg, 115, function() DB.msgLevel = v; RefreshOptions() end)
+            r:SetPoint("TOPLEFT", (k - 1) * 125, y); r.top:Hide()
+            Loc(function() r.label:SetText(T("msg_" .. v)) end)
+            r:HookScript("OnEnter", function(self) local t = E.Tip(); t:SetOwner(self, "ANCHOR_RIGHT"); t:AddLine(T("msgTip_" .. v), 1, 1, 1, true); t:Show() end)
+            r:HookScript("OnLeave", function() E.Tip():Hide() end)
+            lvls[k] = r
+        end
+        optRows[#optRows + 1] = function()
+            local cur = ns.Mod.Core.MsgLevel and ns.Mod.Core.MsgLevel() or (DB.msgLevel or "normal")
+            for k, v in ipairs(LV) do lvls[k]:SetChecked(cur == v) end
+        end
+        y = y - ROW_H - 4
+        row(CheckRow(pg, CW, "tipsOpt", function() return DB.tips ~= false end, function(v) DB.tips = v; Refresh(true) end))
+        y = y - 8
+        -- v1.65 : COPIER LES REGLAGES d'un autre perso (Features/CopySettings.lua) : jamais la progression
+        sec("secCopy")
+        local CS, pick = ns.Mod.CopySettings, 1
+        local function chars() return CS.SettingsList and CS.SettingsList() or {} end
+        local who = FlatButton(pg, BW2, 26, function() pick = pick % math.max(1, #chars()) + 1; RefreshOptions() end)
+        who:SetPoint("TOPLEFT", 0, y - 2)
+        local go = FlatButton(pg, BW2, 26, function()
+            local c = chars()[pick]
+            if c and CS.SettingsCopy then CS.SettingsCopy(c.key); RefreshOptions() end
+        end)
+        go:SetPoint("TOPLEFT", BW2 + 12, y - 2)
+        for _, b in ipairs({ who, go }) do if b.fs.SetFont then b.fs:SetFont(FONT, 9, "") end end
+        go:HookScript("OnEnter", function(self) local t = E.Tip(); t:SetOwner(self, "ANCHOR_RIGHT"); t:AddLine(T("copyTip"), 1, 1, 1, true); t:Show() end)
+        go:HookScript("OnLeave", function() E.Tip():Hide() end)
+        optRows[#optRows + 1] = function()
+            local list = chars()
+            if pick > #list then pick = 1 end
+            local c = list[pick]
+            who:SetLabel(c and T("copyWho", c.name, c.lvl) or T("copyNone"))
+            go:SetLabel(Caps(T("copyGo")))
+            if go.SetEnabled then go:SetEnabled(c ~= nil) end
+        end
+        y = y - 40
     end
 
     opt:SetScript("OnShow", function()

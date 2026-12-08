@@ -55,6 +55,7 @@ Features\Profs.lua
 Features\Quartermaster.lua
 Features\DungeonSheet.lua
 Features\Tutorial.lua
+Features\CopySettings.lua
 Core\Group.lua
 UI\Team.lua
 UI\Choice.lua

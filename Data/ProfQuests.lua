@@ -17,9 +17,9 @@ ns.ProfQuests = {
     { s = 164, m = 210, r = 40, l = 50, q = 3321, d = 1 }, -- Did You Lose This?
     { s = 164, m = 200, r = 40, l = 40, q = 5301, x = 1 }, -- The Art of the Armorsmith
     { s = 164, m = 200, r = 40, l = 40, q = 5302, x = 1 }, -- The Way of the Weaponsmith
-    { s = 164, m = 250, r = 50, l = 60, q = 5305, d = 1 }, -- Sweet Serenity
-    { s = 164, m = 250, r = 50, l = 60, q = 5306, d = 1 }, -- Snakestone of the Shadow Huntress
-    { s = 164, m = 250, r = 50, l = 60, q = 5307, d = 1 }, -- Corruption
+    { s = 164, m = 250, r = 50, l = 60, q = 5305, x = 1, d = 1 }, -- Sweet Serenity
+    { s = 164, m = 250, r = 50, l = 60, q = 5306, x = 1, d = 1 }, -- Snakestone of the Shadow Huntress
+    { s = 164, m = 250, r = 50, l = 60, q = 5307, x = 1, d = 1 }, -- Corruption
     { s = 164, m = 270, r = 55, l = 60, q = 5103 }, -- Hot Fiery Death
     { s = 164, m = 270, r = 55, l = 60, q = 5127, d = 1 }, -- The Demon Forge
     { s = 165, m = 10, r = 4, l = 10, q = 769 }, -- Kodo Hide Bag

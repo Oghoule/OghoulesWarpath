@@ -33,6 +33,14 @@ local GEM = "|T" .. ns.MEDIA .. "GemWhite:13:13:0:0:32:32:0:32:0:32:%d:%d:%d|t"
 -- (choix de l'auteur, v1.55) vert = deja faite (reglee), or = dans son journal (en cours), gris froid = a faire
 -- (seule couleur froide : l'ancien gris-beige ressemblait trop a l'or)
 local COLORS = { done = { 120, 205, 135 }, log = { 228, 186, 82 }, todo = { 122, 132, 150 } }
+-- v1.65 (audit UI) : une forme en plus de la couleur (daltoniens, petite taille) : coche = faite,
+-- losange plein = dans son journal, cercle vide = a faire
+local SHAPES = {
+    done = "|T" .. ns.MEDIA .. "IcoOk:13:13:0:0:32:32:0:32:0:32:%d:%d:%d|t",
+    log = GEM,
+    todo = "|T" .. ns.MEDIA .. "RingWhite:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t",
+}
+local function Shape(st) local c = COLORS[st]; return string.format(SHAPES[st] or GEM, c[1], c[2], c[3]) end
 local peers = {}        -- nom -> { lvl, route, guide, ver, done = {id=true}, log = {id=bool}, t, fake }
 local guideIds          -- liste triee des quetes presentes dans les guides (calculee une fois)
 local lastLog, lastLvl, lastGuide, lastXP = nil, nil, nil, nil
@@ -445,8 +453,7 @@ function Marks(s)
     if #ids == 0 then return "" end
     local out = {}
     for _, m in ipairs(list) do
-        local c = COLORS[StatusFor(m, ids)]
-        out[#out + 1] = string.format(GEM, c[1], c[2], c[3])
+        out[#out + 1] = Shape(StatusFor(m, ids))
     end
     return table.concat(out, "")
 end
@@ -460,10 +467,9 @@ local function MarkLines(s)
     local out = {}
     for _, m in ipairs(Members()) do
         local st = StatusFor(m, ids)
-        local c = COLORS[st]
         local text = Core.T("teamSt_" .. st)
         if not (m.peer and (m.peer.live or m.peer.fake)) then text = text .. " " .. Core.T("teamStNoAddon") end
-        out[#out + 1] = { gem = string.format(GEM, c[1], c[2], c[3]), name = m.name, text = text }
+        out[#out + 1] = { gem = Shape(st), name = m.name, text = text }
     end
     return out
 end
@@ -539,8 +545,7 @@ function Report(arg)
             Core.say(Core.T("teamNoAddon", m.name))
         end
     end
-    local function g(k) local c = COLORS[k]; return string.format(GEM, c[1], c[2], c[3]) end
-    Core.say(Core.T("teamLegend", g("done"), g("log"), g("todo")))
+    Core.say(Core.T("teamLegend", Shape("done"), Shape("log"), Shape("todo")))
 end
 
 ------------------------------------------------------------------
@@ -798,7 +803,7 @@ local function ApplyActivity(key)
     sess.t0, sess.nextAsked = GetTime and GetTime() or 0, nil
     SaveSess()
     pcall(Team.HideInvite); pcall(Team.HideChoice)
-    Core.say(Core.T("teamStart", NameList(Mates()), GuideName(key)))
+    Core.say(Core.T("teamStart", NameList(Mates()), GuideName(key)), true)
     ScheduleRefresh()
 end
 
@@ -1021,7 +1026,7 @@ local function Tick()
         sess.nextAsked = sess.idx
         local nk = sess.plan[sess.idx + 1]
         pcall(Skin.Toast, Core.T("teamNextHead"), Core.T("teamNext", GuideName(nk)), GoNext)
-        Core.say(Core.T("teamNextChat", GuideName(nk)))
+        Core.say(Core.T("teamNextChat", GuideName(nk)), true)
     end
 end
 
@@ -1131,7 +1136,7 @@ local function Join(name, a)
         if sess.plan then SendTo("M", table.concat(sess.plan, ","), name) end
         if sess.key then SendTo("S", sess.key, name) end
     end
-    if sess.key then Core.say(Core.T("teamJoined", name)) end
+    if sess.key then Core.say(Core.T("teamJoined", name), "trace") end
     ScheduleRefresh()
 end
 
@@ -1250,9 +1255,9 @@ function EndTeam(reason, who)
     sess = nil
     pcall(Team.HideInvite); pcall(Team.HideChoice)
     RestoreBack()
-    Core.say(Core.T(reason or "teamEnd", who) .. " " .. Core.T("teamSummary", teamDone))
+    Core.say(Core.T(reason or "teamEnd", who) .. " " .. Core.T("teamSummary", teamDone), true)
     -- (test) quitter la soiree ne retire pas les faux coequipiers : leurs pastilles restent, comme un vrai groupe
-    for _, p in pairs(peers) do if p.fake then Core.say(Core.T("teamTestStill")); break end end
+    for _, p in pairs(peers) do if p.fake then Core.say(Core.T("teamTestStill"), "trace"); break end end
     ScheduleRefresh()
 end
 
